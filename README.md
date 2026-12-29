@@ -86,7 +86,8 @@ All endpoints are same-origin and send `Cache-Control: no-store`. The token is a
 ## Tests
 
 ```bash
-node --test tests/          # quota, encryption at rest, versions, tickets, idle expiry, boot purge, headers
+node --test tests/          # server: quota, encryption at rest, versions, idle expiry, boot purge, headers
+                            # engine: redaction leaks, removed pages, hidden data, mark placement, forms, passwords
 npx tsc --noEmit && npm run build
 ```
 
@@ -96,6 +97,7 @@ npx tsc --noEmit && npm run build
 server/index.mjs        zero-dependency static + workspace server
 src/state/session.tsx   documents, versions, server mirror, inactivity & expiry sync
 src/lib/publisher.ts    every tool publishes its result here → becomes a version
+src/lib/pdfHygiene.ts   used by every save: strips identity, deletes leftover objects, isolates removed pages
 src/views/History.tsx   Version history page
 src/tools/*             the PDF tools      src/lib/pdfTools.ts   pdf-lib engine
 Dockerfile · Dockerfile.static · docker-compose.yml · deploy/nginx.conf · public/_headers
@@ -105,6 +107,8 @@ Dockerfile · Dockerfile.static · docker-compose.yml · deploy/nginx.conf · pu
 
 * A 500 MB PDF is held in browser memory while you edit it (pdf-lib/pdf.js are in-memory engines); very large files
   need a desktop browser with plenty of RAM.
+* Redaction converts a page to an image when it shares content with a redacted page and cannot be proven independent.
+  Organize, Split and Merge cannot do that, so in that rare case a kept page keeps the resources it shares with removed pages.
 * Password-protected PDFs must be unlocked before upload; ClearPacket encrypts on export but does not decrypt inputs.
 * OCR (Tesseract.js) is not bundled; the Text & PHI Scan tool only reads existing text layers.
 

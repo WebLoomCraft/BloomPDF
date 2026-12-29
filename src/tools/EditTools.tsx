@@ -661,7 +661,11 @@ export function RedactTool() {
       setBoxes({});
       setConfirming(false);
       log(
-        `PERMANENT redaction applied to page(s) ${out.redactedPages.map((p) => p + 1).join(", ")}. Those pages were rasterised and rebuilt as image-only pages — the original text operators no longer exist.`,
+        `PERMANENT redaction applied to page(s) ${out.redactedPages.map((p) => p + 1).join(", ")}. Those pages were rasterised and rebuilt as image-only pages — the original text operators no longer exist.${
+          out.alsoRasterized.length
+            ? ` Page(s) ${out.alsoRasterized.map((p) => p + 1).join(", ")} share content with a redacted page that could not be separated, so they were converted to images as well.`
+            : ""
+        }`,
         "ok",
       );
     } catch (err) {

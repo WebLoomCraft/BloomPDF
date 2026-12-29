@@ -256,7 +256,7 @@ export function MetadataTool() {
             <Switch checked={opts.annotations} onChange={(v) => setOpts({ ...opts, annotations: v })} label="Remove annotations" hint="Comments, highlights, redlines and their hidden text payloads." />
             <Switch checked={opts.javascript} onChange={(v) => setOpts({ ...opts, javascript: v })} label="Remove name tree / JS" hint="Document-level JavaScript actions and named destinations." />
             <Switch checked={opts.embeddedFiles} onChange={(v) => setOpts({ ...opts, embeddedFiles: v })} label="Remove embedded files" hint="Attachments tucked inside the PDF container." />
-            <Switch checked={opts.thumbnails} onChange={(v) => setOpts({ ...opts, thumbnails: v })} label="Remove page thumbnails" hint="Pre-rendered /Thumb images that can survive content edits." />
+            <Switch checked locked label="Remove page thumbnails, XMP and document info" hint="Always removed, on every save from every tool." />
           </OptionGroup>
           <ActionBar note="Author names and editing history are exactly the kind of incidental disclosure HIPAA treats as a breach trigger.">
             <button className="btn-primary flex-1" disabled={!source} onClick={() => void run()}>

@@ -8,6 +8,20 @@ export interface Release {
 /** Application release notes shown at the bottom of the Version history page. */
 export const CHANGELOG: Release[] = [
   {
+    version: "1.1.1",
+    period: "2026",
+    title: "Privacy fixes in redaction, page removal and metadata scrubbing",
+    items: [
+      "Fixed: a redacted page's original content could remain inside the saved file when another page linked to it, shared a resource dictionary with it, or belonged to the same form. Files redacted with 1.1.0 or earlier should be redacted again.",
+      "Fixed: the same could happen to pages removed in Organize, Split or Merge.",
+      "Fixed: Metadata Scrub un-linked the XMP packet, attachments and scripts but left the data in the file. Leftover objects are now deleted on every save.",
+      "Changed: every tool now blanks the document info, XMP and page thumbnails when it saves, not only Metadata Scrub.",
+      "Fixed: marks, stamps, page numbers and watermarks landed in the wrong place on rotated or cropped pages; the watermark is now centred.",
+      "Fixed: check marks are drawn as strokes, and characters the built-in fonts cannot draw no longer abort a save.",
+      "Fixed: rotating a page that was already rotated had no effect; merged files no longer store shared fonts and images once per page.",
+    ],
+  },
+  {
     version: "1.1.0",
     period: "2026",
     title: "Temporary server workspace, downloads & version history",
