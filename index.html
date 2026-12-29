@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="ClearPacket — open-source, zero-storage, browser-only PDF toolkit for medical billing agencies. Merge, split, organize, compress, redact and flatten claim packets without uploading a single byte."
+    />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0b4a53" />
+
+    <!--
+      Zero-egress Content Security Policy.
+      Every asset (fonts, icons, WASM, worker bundle) is inlined into this single
+      HTML document, so the policy allows only same-origin, blob: and data:.
+      No third-party origin is ever contacted.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' blob: data:; worker-src 'self' blob:; child-src 'self' blob:; manifest-src 'self'"
+    />
+
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b4a53'/%3E%3Cpath d='M9 8h9l5 5v11a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z' fill='none' stroke='%235eead4' stroke-width='2'/%3E%3Cpath d='M12 17h8M12 21h5' stroke='%235eead4' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+
+    <title>ClearPacket — Client-Side PDF Editor for Medical Billing</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      ClearPacket is a 100% client-side application and requires JavaScript to process PDFs inside
+      your browser&#39;s RAM. Nothing is ever uploaded.
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

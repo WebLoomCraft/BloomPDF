@@ -1,0 +1,20 @@
+{
+  "name": "ClearPacket — Client-Side PDF Editor",
+  "short_name": "ClearPacket",
+  "description": "Zero-storage, browser-only PDF toolkit for medical billing and HIPAA privacy workflows.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f8",
+  "theme_color": "#0b4a53",
+  "orientation": "any",
+  "categories": ["productivity", "medical", "business"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

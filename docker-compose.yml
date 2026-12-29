@@ -1,0 +1,17 @@
+services:
+  clearpacket:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      CP_MAX_BYTES: "524288000" # 500 MB per workspace (all versions included)
+      CP_IDLE_MS: "1800000" # delete everything after 30 minutes of inactivity
+    read_only: true
+    # RAM-backed scratch space: encrypted uploads never reach a physical disk.
+    tmpfs:
+      - /data:size=600m,mode=0700,uid=1000,gid=1000
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

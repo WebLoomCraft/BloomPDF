@@ -1,0 +1,23 @@
+/*
+  ClearPacket — static host security headers (Netlify / Cloudflare Pages style).
+  These headers are read directly from /_headers at deploy time by the host and
+  applied to every matching path. Keep them identical to deploy/nginx.conf.
+
+  NOTE: the single-file production bundle inlines the whole application into
+  index.html, therefore script-src requires 'unsafe-inline'. If you build with
+  the split-chunk profile (`vite build --mode split`) drop 'unsafe-inline' and
+  the CSP below becomes fully hash-free and strict.
+*/
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' blob: data:; worker-src 'self' blob:; child-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  X-DNS-Prefetch-Control: off
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Permissions-Policy: geolocation=(), camera=(), microphone=(), usb=(), serial=(), payment=(), bluetooth=(), interest-cohort=()
+  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+  Cache-Control: no-store, must-revalidate
+  X-ClearPacket-Storage: none
