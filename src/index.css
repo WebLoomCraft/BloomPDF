@@ -1,0 +1,29 @@
+@import "tailwindcss";
+@import "@fontsource-variable/public-sans";
+
+@theme {
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-brand: #0f4c5c;
+  --color-brand-deep: #0a3845;
+  --color-page: #f3f7f7;
+  --color-wash: #e8f0f1;
+  --color-line: #cfdcde;
+  --color-ink: #16272c;
+  --color-muted: #4d6269;
+  --color-good: #0b6b55;
+  --color-danger: #a92a1d;
+}
+
+@layer base {
+  html { color: var(--color-ink); background: var(--color-page); -webkit-text-size-adjust: 100%; }
+  button, select, label[for], summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  h1, h2, h3 { text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+  dialog { margin: auto; }
+  dialog::backdrop { background: rgb(10 30 36 / 0.55); }
+}
+
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
+.bar-unknown { animation: slide 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bar-unknown { animation-duration: 5s; } }
