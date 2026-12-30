@@ -4,7 +4,7 @@ import { useSession } from "../state/session";
 import { TOOL_BY_ID } from "./registry";
 import { ActionBar, OptionGroup, ToolLayout } from "../components/ToolLayout";
 import { EmptyState, Notice, Progress, Range, Select, Stat, Switch } from "../components/primitives";
-import { stampDocument } from "../lib/pdfTools";
+import { pageLabel, stampDocument } from "../lib/pdfTools";
 import { publish } from "../lib/publisher";
 import { formatBytes } from "../lib/format";
 
@@ -45,14 +45,20 @@ export function StampTool() {
     ];
   };
 
+  const anything = Boolean((wmOn && wmText.trim()) || (pnOn && pnFormat.trim()) || (headerOn && headerText.trim()) || (footerOn && footerText.trim()));
+
   const run = async () => {
     if (!source) return;
     setError(null);
     setDone(null);
+    if (!anything) {
+      setError("Switch on at least one stamp (watermark, page numbers, header or footer) first.");
+      return;
+    }
     try {
       setProgress({ pct: 8, message: "Stamping pages…" });
       const bytes = await stampDocument(source.bytes, {
-        watermark: wmOn && wmText
+        watermark: wmOn && wmText.trim()
           ? {
               text: wmText,
               opacity: wmOpacity / 100,
@@ -62,7 +68,7 @@ export function StampTool() {
               diagonal: wmDiagonal,
             }
           : undefined,
-        pageNumbers: pnOn
+        pageNumbers: pnOn && pnFormat.trim()
           ? { position: pnPos, startAt: pnStart, size: pnSize, format: pnFormat }
           : undefined,
         headerText: headerOn ? headerText : "",
@@ -84,6 +90,12 @@ export function StampTool() {
       tool={TOOL_BY_ID.stamp}
       main={
         <div className="space-y-4">
+          {!source ? (
+            <EmptyState icon={<Stamp className="h-6 w-6" />} title="No PDF loaded">
+              Stamps are written into a PDF. Load one above — images and documents can be turned into a PDF with the
+              Convert tool first.
+            </EmptyState>
+          ) : null}
           <div className="card overflow-hidden">
             <div className="relative flex min-h-[320px] items-center justify-center bg-abyss-50 p-8">
               <div className="relative w-full max-w-sm rounded-lg bg-white p-6 shadow-lg ring-1 ring-slate-200">
@@ -136,7 +148,7 @@ export function StampTool() {
                       transform: pnPos === "bottom-center" ? "translateX(-50%)" : undefined,
                     }}
                   >
-                    {pnFormat.replace("{n}", String(pnStart)).replace("{total}", "12")}
+                    {pageLabel(pnFormat, pnStart, pnStart + (source?.pageCount ?? 12) - 1)}
                   </div>
                 ) : null}
               </div>
@@ -231,11 +243,11 @@ export function StampTool() {
             <div className="flex gap-3">
               <label className="flex-1">
                 <span className="field-label">Start at</span>
-                <input type="number" min={1} className="input" value={pnStart} onChange={(e) => setPnStart(Math.max(1, Number(e.target.value)))} />
+                <input type="number" min={1} className="input" value={pnStart} onChange={(e) => setPnStart(Math.max(1, Math.floor(Number(e.target.value)) || 1))} />
               </label>
               <label className="flex-1">
                 <span className="field-label">Size</span>
-                <input type="number" min={6} max={20} className="input" value={pnSize} onChange={(e) => setPnSize(Number(e.target.value))} />
+                <input type="number" min={6} max={20} className="input" value={pnSize} onChange={(e) => setPnSize(Math.min(20, Math.max(6, Number(e.target.value) || 9)))} />
               </label>
             </div>
           </OptionGroup>
@@ -248,7 +260,12 @@ export function StampTool() {
           </OptionGroup>
 
           <ActionBar note="Stamps are real PDF text operators, so they stay crisp at any zoom and print correctly.">
-            <button className="btn-primary flex-1" disabled={!source} onClick={() => void run()}>
+            <button
+              className="btn-primary flex-1"
+              disabled={!source || !anything}
+              title={anything ? undefined : "Switch on at least one stamp"}
+              onClick={() => void run()}
+            >
               <Download className="h-4 w-4" /> Stamp & download
             </button>
           </ActionBar>
@@ -256,8 +273,4 @@ export function StampTool() {
       }
     />
   );
-}
-
-export function StampPlaceholder() {
-  return <EmptyState icon={<Stamp className="h-6 w-6" />} title="Nothing loaded" />;
 }

@@ -53,6 +53,14 @@ export interface DocMetadata {
   pdfVersion: string;
 }
 
+/** "PDF 1.7" — from the parsed `%PDF-x.y` header. */
+function pdfVersionOf(doc: PDFDocument): string {
+  const header = (doc.context as unknown as { header?: { major?: unknown; minor?: unknown } }).header;
+  if (header && header.major !== undefined && header.minor !== undefined) return `PDF ${header.major}.${header.minor}`;
+  const m = /%PDF-(\d+\.\d+)/.exec(String(header ?? ""));
+  return m ? `PDF ${m[1]}` : "PDF (unknown version)";
+}
+
 export async function readMetadata(bytes: Uint8Array): Promise<DocMetadata> {
   const doc = await PDFDocument.load(bytes, LOAD_OPTS);
   const iso = (d?: Date | undefined) => (d ? d.toISOString().replace("T", " ").slice(0, 19) + " UTC" : "—");
@@ -86,7 +94,7 @@ export async function readMetadata(bytes: Uint8Array): Promise<DocMetadata> {
     hasXmp: Boolean(xmp),
     annotationCount,
     isEncrypted: Boolean((doc as unknown as { isEncrypted?: boolean }).isEncrypted),
-    pdfVersion: String((doc.context as unknown as { header?: PDFName }).header ?? "1.7").replace("/", "PDF "),
+    pdfVersion: pdfVersionOf(doc),
   };
 }
 
@@ -303,7 +311,7 @@ export async function rasterizePdf(
     page.drawImage(image, { x: 0, y: 0, width: w, height: h });
   }
   onProgress?.(96, "Serialising compressed document…");
-  return target.save({ useObjectStreams: true });
+  return finalize(target);
 }
 
 function greyScaleCanvas(canvas: HTMLCanvasElement) {
@@ -413,8 +421,10 @@ export async function imagesToPdf(
       w = box.w;
       h = box.h;
     } else if (opts.fit === "actual") {
-      w = Math.min(iw, pw);
-      h = Math.min(ih, ph);
+      // 1 px = 1 pt, shrunk proportionally only if it would not fit on the page.
+      const k = Math.min(1, pw / iw, ph / ih);
+      w = iw * k;
+      h = ih * k;
     }
     page.drawImage(image, {
       x: (pw - w) / 2,
@@ -423,7 +433,7 @@ export async function imagesToPdf(
       height: h,
     });
   }
-  return target.save({ useObjectStreams: true });
+  return finalize(target);
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -470,8 +480,10 @@ export async function textToPdf(
     if (block.heading) write(block.text, 15, bold, 6);
     else write(block.text, 10.5, regular, 4);
   }
-  
-  return doc.save({ useObjectStreams: true });
+  // `opts.title` is deliberately NOT written into the Info dictionary: file names in billing
+  // routinely contain patient names. finalize() blanks document info like every other save.
+  void opts.title;
+  return finalize(doc);
 }
 
 function wrap(text: string, maxW: number, font: PDFFont, size: number): string[] {
@@ -513,6 +525,11 @@ export interface StampOptions {
   headerSize?: number;
 }
 
+/** "Page {n} of {total}" → "Page 3 of 12". Every occurrence is replaced. */
+export function pageLabel(format: string, n: number, total: number): string {
+  return format.split("{n}").join(String(n)).split("{total}").join(String(total));
+}
+
 export async function stampDocument(bytes: Uint8Array, opts: StampOptions): Promise<Uint8Array> {
   const doc = await PDFDocument.load(bytes, LOAD_OPTS);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -546,7 +563,7 @@ export async function stampDocument(bytes: Uint8Array, opts: StampOptions): Prom
 
     if (opts.pageNumbers) {
       const pn = opts.pageNumbers;
-      const label = oneLine(plain, pn.format.replace("{n}", String(startAt + idx)).replace("{total}", String(pages.length)));
+      const label = oneLine(plain, pageLabel(pn.format, startAt + idx, startAt + pages.length - 1));
       const w = plain.widthOfTextAtSize(label, pn.size);
       const baseline = pn.position.startsWith("top") ? 26 : H - 18;
       const sx = pn.position.endsWith("left") ? 48 : pn.position.endsWith("right") ? W - 48 - w : W / 2 - w / 2;

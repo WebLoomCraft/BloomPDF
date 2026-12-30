@@ -1,7 +1,7 @@
 // Engine tests: the real PDF engine (src/lib/pdfTools.ts) running in Node.
 // Page rendering needs a browser, so redaction is given a stand-in rasteriser here; everything
 // else — what is copied, what is left in the file, where marks land — is the production code.
-// Run: node --test tests/
+// Run: npm test   (= node --test tests/*.test.mjs — a bare directory argument fails on Node 22)
 import test, { before } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

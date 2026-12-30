@@ -29,7 +29,8 @@ export const PHI_PATTERNS: { kind: PhiKind; re: RegExp }[] = [
   { kind: "NPI", re: /\bNPI\s*[:#]?\s*\d{10}\b/gi },
   {
     kind: "Phone",
-    re: /\b(?:\+?1[-. ]?)?\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b/g,
+    // No leading \b: it cannot match before "(" or "+", which would drop them from the region.
+    re: /(?<![\w+(])(?:\+?1[-. ]?)?(?:\(\d{3}\)\s?|\d{3}[-. ])\d{3}[-. ]\d{4}\b/g,
   },
   {
     kind: "Address",

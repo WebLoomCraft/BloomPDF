@@ -163,7 +163,7 @@ export function CompressTool() {
             </div>
           </OptionGroup>
 
-                    <OptionGroup title="Versioning">
+          <OptionGroup title="Versioning">
             <p className="text-[12px] leading-relaxed text-slate-500">
               The compressed file becomes the next version of this document (see Version history) and is also
               downloaded. Earlier versions stay available to restore.
@@ -223,7 +223,7 @@ export function ConvertTool() {
         );
         setProgress(null);
         if (out.length === 1 && !asZip) {
-          deliver(`${source.name}-page1`, out[0].blob, imgFormat, "convert");
+          deliver(`${source.name.replace(/\.pdf$/i, "")}-page1`, out[0].blob, imgFormat, "convert");
           setDone(`1 image · ${formatBytes(out[0].blob.size)}`);
         } else {
           const size = await deliverZip(
@@ -239,7 +239,7 @@ export function ConvertTool() {
 
       if (mode === "imageToPdf") {
         const bytes = await imagesToPdf(
-          images.map((f) => ({ name: f.name, bytes: f.bytes, type: f.kind === "image" ? guessMime(f.name) : "image/jpeg" })),
+          images.map((f) => ({ name: f.name, bytes: f.bytes, type: f.mime.startsWith("image/") ? f.mime : guessMime(f.name) })),
           { pageSize, orientation, margin, fit },
           (pct, message) => setProgress({ pct, message }),
         );
@@ -260,7 +260,7 @@ export function ConvertTool() {
         mono: source.kind === "csv",
       });
       setProgress(null);
-      await publish({ tool: "convert", mode: "new", name: source.name, bytes, label: `Converted ${source.name} to PDF` });
+      await publish({ tool: "convert", mode: "new", name: source.name.replace(/\.[a-z0-9]+$/i, ""), bytes, label: `Converted ${source.name} to PDF` });
       setDone(`1 PDF · ${formatBytes(bytes.byteLength)} · ${blocks.length} blocks`);
       log(`Reflowed ${source.name} into a text PDF (${blocks.length} blocks). Formatting is simplified by design.`, "ok");
     } catch (err) {
@@ -342,11 +342,19 @@ export function ConvertTool() {
           ) : null}
 
           <OptionGroup title="Source">
-            <Select
-              value={source?.id ?? ""}
-              onChange={setSourceId}
-              options={list.map((f) => ({ value: f.id, label: f.name }))}
-            />
+            {mode === "imageToPdf" ? (
+              <p className="text-[12px] leading-relaxed text-slate-500">
+                {images.length
+                  ? `All ${images.length} loaded image${images.length === 1 ? "" : "s"} become one PDF, one page per image, in the order listed.`
+                  : "Load JPG, PNG, WebP, GIF or BMP files above."}
+              </p>
+            ) : (
+              <Select
+                value={source?.id ?? ""}
+                onChange={setSourceId}
+                options={list.map((f) => ({ value: f.id, label: f.name }))}
+              />
+            )}
           </OptionGroup>
 
           {mode === "pdfToImage" ? (

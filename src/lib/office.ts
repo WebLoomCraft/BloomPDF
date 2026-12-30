@@ -8,21 +8,21 @@ export async function docxToBlocks(bytes: Uint8Array): Promise<{ text: string; h
   const xml = await entry.async("string");
 
   const blocks: { text: string; heading?: boolean }[] = [];
-  const paragraphRe = /<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g;
+  // `<w:p/>` (an empty paragraph) is self-closing and must not swallow the next paragraph.
+  const paragraphRe = /<w:p(?:\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/w:p>)/g;
   let match: RegExpExecArray | null;
 
   while ((match = paragraphRe.exec(xml)) !== null) {
-    const body = match[1];
-    const isHeading = /<w:pStyle[^>]*w:val="(?:Heading|Ttulo)\d?"/i.test(body);
+    const body = match[1] ?? "";
+    if (!body) continue;
+    const isHeading = /<w:pStyle[^>]*w:val="(?:Heading|Title|T[ií]tulo|berschrift)\s?\d?"/i.test(body);
     const runs: string[] = [];
-    const tabRe = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\s*\/>/g;
+    const runRe = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:t(?:\s[^>]*)?\/>|<w:(tab|br|cr)\b[^>]*\/>/g;
     let run: RegExpExecArray | null;
-    while ((run = tabRe.exec(body)) !== null) {
-      if (run[0] === "<w:tab/>") {
-        runs.push("\t");
-      } else if (run[1] !== undefined) {
-        runs.push(decodeXml(run[1]));
-      }
+    while ((run = runRe.exec(body)) !== null) {
+      if (run[2] === "tab") runs.push("\t");
+      else if (run[2] === "br" || run[2] === "cr") runs.push("\n");
+      else if (run[1] !== undefined) runs.push(decodeXml(run[1]));
     }
     const text = runs.join("").replace(/\s+\n/g, "\n").trim();
     if (!text) continue;
@@ -39,8 +39,11 @@ export function csvToBlocks(text: string): { text: string; heading?: boolean }[]
 
   const delimiter = detectDelimiter(rows[0]);
   const parsed = rows.map((r) => splitCsvRow(r, delimiter));
-  const widths = parsed[0].map((_, c) => Math.max(6, ...parsed.map((r) => (r[c] ?? "").length)));
   const cap = (s: string) => (s.length > 38 ? `${s.slice(0, 35)}…` : s);
+  // Column widths follow the *capped* cell text (and the widest row, not just the header), so one
+  // long free-text cell cannot push every other column off the page.
+  const columns = Math.max(...parsed.map((r) => r.length));
+  const widths = Array.from({ length: columns }, (_, c) => Math.max(6, ...parsed.map((r) => cap(r[c] ?? "").length)));
 
   parsed.forEach((row, i) => {
     const line = row.map((cell, c) => cap(cell).padEnd(widths[c], " ")).join("  ");
@@ -84,8 +87,13 @@ function decodeXml(s: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(Number(d)))
+    .replace(/&#(\d+);/g, (_, d) => safeCodePoint(Number(d)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => safeCodePoint(parseInt(h, 16)))
     .replace(/&amp;/g, "&");
+}
+
+function safeCodePoint(cp: number): string {
+  return Number.isInteger(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
 }
 
 export function textToBlocks(text: string): { text: string; heading?: boolean }[] {

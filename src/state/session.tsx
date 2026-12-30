@@ -122,9 +122,11 @@ function kindOf(file: File): FileKind {
   const name = file.name.toLowerCase();
   if (file.type === "application/pdf" || name.endsWith(".pdf")) return "pdf";
   if (file.type.startsWith("image/")) return "image";
-  if (name.endsWith(".docx") || name.endsWith(".doc")) return "docx";
+  // Legacy binary .doc and .rtf cannot be parsed in the browser; they are rejected up front.
+  if (name.endsWith(".docx")) return "docx";
   if (name.endsWith(".csv") || name.endsWith(".tsv")) return "csv";
-  if (file.type.startsWith("text/") || name.endsWith(".txt") || name.endsWith(".rtf")) return "text";
+  if (name.endsWith(".rtf") || name.endsWith(".doc")) return "other";
+  if (file.type.startsWith("text/") || name.endsWith(".txt")) return "text";
   return "other";
 }
 
@@ -289,7 +291,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       for (const file of list) {
         const kind = kindOf(file);
         if (kind === "other") {
-          rejected.push({ name: file.name, reason: "Unsupported type" });
+          const lower = file.name.toLowerCase();
+          rejected.push({
+            name: file.name,
+            reason:
+              lower.endsWith(".doc") || lower.endsWith(".rtf")
+                ? "Legacy Word / RTF files are not supported — save as .docx or PDF first."
+                : "Unsupported type",
+          });
           continue;
         }
         try {
@@ -672,6 +681,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const alive = new Set(st.files.map((f) => f.id));
         const gone = filesRef.current.filter((f) => f.serverId && !alive.has(f.serverId));
         if (gone.length) {
+          for (const f of gone) releaseDocsByPrefix(f.id);
           mutate((prev) => prev.filter((f) => !f.serverId || alive.has(f.serverId)));
           log(`${gone.length} document(s) were deleted by the server.`, "warn");
         }
@@ -717,7 +727,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     progress,
     setProgress,
     idleMinutes,
-    setIdleMinutes: (v) => setIdleMinutesState(v),
+    // In server mode the server's expiry is authoritative; a shorter browser timer would only
+    // pretend to protect data the server still holds, so the choice is locked there.
+    setIdleMinutes: (v) => {
+      if (mode !== "server") setIdleMinutesState(v);
+    },
     idleLocked: mode === "server",
     idleRemaining,
     purgedBy,

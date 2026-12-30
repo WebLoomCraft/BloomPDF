@@ -6,7 +6,7 @@ import {
   Eraser,
   Highlighter,
   MousePointer2,
-  Move,
+  Flame,
   PenLine,
   Search,
   Type,
@@ -20,7 +20,7 @@ import { Badge, EmptyState, Notice, Progress, Select, Stat } from "../components
 import { PageCanvas, type PageMetrics } from "../components/PageCanvas";
 import { burnAnnotations, redactDocument, type Annotation, type Rect } from "../lib/pdfTools";
 import { publish } from "../lib/publisher";
-import { findPhiRegions, findStringRegions } from "../lib/textLayout";
+import { findPhiRegions, findStringRegions, type Region } from "../lib/textLayout";
 import { cn } from "../utils/cn";
 
 type EditorTool = "select" | "text" | "check" | "date" | "highlight" | "signature" | "field";
@@ -34,6 +34,8 @@ const TOOL_PALETTE: { id: EditorTool; label: string; icon: typeof Type; hint: st
   { id: "signature", label: "Sign", icon: PenLine, hint: "Draw a signature and place it" },
   { id: "field", label: "Field", icon: PenLine, hint: "Boxed fill-in field" },
 ];
+
+const HIGHLIGHT_COLOR: Record<string, string> = { "#0f172a": "#fde047", "#a16207": "#facc15" };
 
 const DEFAULTS: Record<Exclude<EditorTool, "select">, { w: number; h: number }> = {
   text: { w: 190, h: 26 },
@@ -67,23 +69,46 @@ export function AnnotateTool() {
   useEffect(() => {
     setPageIndex(0);
     setAnnotations([]);
+    setSelectedId(null);
+    setEditingId(null);
   }, [source?.id, source?.rev]);
 
   useEffect(() => {
     if (pageIndex > (source?.pageCount ?? 1) - 1) setPageIndex(0);
   }, [pageIndex, source?.pageCount]);
 
-  const scale = metrics ? metrics.width / (overlayRef.current?.clientWidth || metrics.width) : 1;
+  // Screen pixels → page points. Measured on demand so a resized window never uses a stale scale.
   const toPt = useCallback(
     (clientX: number, clientY: number) => {
       const box = overlayRef.current!.getBoundingClientRect();
+      const scale = metrics && box.width ? metrics.width / box.width : 1;
       return {
         x: (clientX - box.left) * scale,
         y: (clientY - box.top) * scale,
       };
     },
-    [scale],
+    [metrics],
   );
+
+  // Delete / Backspace removes the selected mark (unless the user is typing somewhere).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!selectedId || editingId) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        setAnnotations((prev) => prev.filter((a) => a.id !== selectedId));
+        setSelectedId(null);
+      } else if (e.key === "Escape") {
+        setSelectedId(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedId, editingId]);
+
+  const editable = (a: Annotation) => a.kind === "text" || a.kind === "date" || a.kind === "field" || a.kind === "signature";
 
   const pageAnnotations = useMemo(
     () => annotations.filter((a) => a.pageIndex === pageIndex),
@@ -94,17 +119,20 @@ export function AnnotateTool() {
     if (!source || tool === "select") return;
     const p = toPt(clientX, clientY);
     const size = DEFAULTS[tool as Exclude<EditorTool, "select">];
+    const clamp = (v: number, max: number | undefined) => Math.max(0, max === undefined ? v : Math.min(v, max));
     const ann: Annotation = {
       id: `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
       kind: tool,
       pageIndex,
-      x: p.x - size.w / 2,
-      y: p.y - size.h / 2,
+      x: clamp(p.x - size.w / 2, metrics ? metrics.width - size.w : undefined),
+      y: clamp(p.y - size.h / 2, metrics ? metrics.height - size.h : undefined),
       w: size.w,
       h: size.h,
       text: tool === "date" ? new Date().toLocaleDateString() : tool === "text" ? "" : tool === "field" ? "" : undefined,
       size: tool === "check" ? 16 : 12,
-      color,
+      // A highlight in the default ink would be a translucent black box — easy to mistake for a
+      // (non-)redaction. Highlights get marker yellow unless a colour was picked deliberately.
+      color: tool === "highlight" ? HIGHLIGHT_COLOR[color] ?? color : color,
     };
     setAnnotations((prev) => [...prev, ann]);
     setSelectedId(ann.id);
@@ -121,24 +149,46 @@ export function AnnotateTool() {
       setSelectedId(id);
       const ann = annotations.find((a) => a.id === id);
       if (ann) {
-        drag.current = { id, dx: (e.clientX - ann.x * scale), dy: (e.clientY - ann.y * scale) };
+        // Remember where inside the mark it was grabbed (in page points) so it does not jump.
+        const p = toPt(e.clientX, e.clientY);
+        drag.current = { id, dx: p.x - ann.x, dy: p.y - ann.y };
         (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
       }
+      return;
+    }
+    if (tool === "select") {
+      setSelectedId(null);
       return;
     }
     createAt(e.clientX, e.clientY);
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
-    if (!drag.current) return;
+    const d = drag.current;
+    if (!d) return;
     const p = toPt(e.clientX, e.clientY);
+    const maxX = metrics?.width ?? Infinity;
+    const maxY = metrics?.height ?? Infinity;
     setAnnotations((prev) =>
       prev.map((a) =>
-        a.id === drag.current!.id
-          ? { ...a, x: Math.max(0, p.x - drag.current!.dx / scale), y: Math.max(0, p.y - drag.current!.dy / scale) }
+        a.id === d.id
+          ? {
+              ...a,
+              x: Math.min(Math.max(0, p.x - d.dx), Math.max(0, maxX - a.w)),
+              y: Math.min(Math.max(0, p.y - d.dy), Math.max(0, maxY - a.h)),
+            }
           : a,
       ),
     );
+  };
+
+  const onDoubleClick = (e: React.MouseEvent) => {
+    const id = (e.target as HTMLElement).closest("[data-ann-id]")?.getAttribute("data-ann-id");
+    const ann = id ? annotations.find((a) => a.id === id) : undefined;
+    if (ann && editable(ann)) {
+      setSelectedId(ann.id);
+      setEditingId(ann.id);
+    }
   };
 
   const onPointerUp = () => {
@@ -153,6 +203,13 @@ export function AnnotateTool() {
     setError(null);
     if (!annotations.length) {
       setError("Place at least one mark on the page first.");
+      return;
+    }
+    const unsigned = annotations.filter((a) => a.kind === "signature" && !a.dataUrl);
+    if (unsigned.length) {
+      setError(
+        `${unsigned.length} signature box(es) have not been drawn yet (page ${Array.from(new Set(unsigned.map((a) => a.pageIndex + 1))).join(", ")}). Double-click a box to sign it, or delete it.`,
+      );
       return;
     }
     try {
@@ -240,8 +297,11 @@ export function AnnotateTool() {
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
+                onPointerCancel={onPointerUp}
+                onDoubleClick={onDoubleClick}
                 className={cn(
-                  "absolute inset-0 touch-none",
+                  // container-type makes the cqw font sizes below relative to the page, not the viewport
+                  "absolute inset-0 touch-none [container-type:inline-size]",
                   tool !== "select" ? "cursor-crosshair" : "cursor-default",
                 )}
               >
@@ -249,8 +309,9 @@ export function AnnotateTool() {
                   <div
                     key={a.id}
                     data-ann-id={a.id}
+                    title={editable(a) ? "Drag to move · double-click to edit · Delete to remove" : "Drag to move · Delete to remove"}
                     className={cn(
-                      "absolute box-border select-none",
+                      "absolute box-border cursor-move select-none",
                       selectedId === a.id ? "outline-2 outline-teal-500 outline-dashed" : "",
                     )}
                     style={{
@@ -275,8 +336,11 @@ export function AnnotateTool() {
                         <CheckSquare className="h-full w-full" />
                       </div>
                     ) : a.kind === "field" ? (
-                      <div className="flex h-full w-full items-center overflow-hidden rounded border border-slate-500/70 bg-white/85 px-1 text-[10px] leading-tight text-slate-800">
-                        {a.text}
+                      <div
+                        className="flex h-full w-full items-center overflow-hidden rounded border border-slate-500/70 bg-white/85 px-1 leading-tight text-slate-800"
+                        style={{ fontSize: `${((a.size ?? 11) / (metrics?.width || 1)) * 100}cqw` }}
+                      >
+                        {a.text || <span className="text-slate-400">double-click to edit</span>}
                       </div>
                     ) : (
                       <div
@@ -348,9 +412,30 @@ export function AnnotateTool() {
                     <button className="min-w-0 flex-1 truncate text-left" onClick={() => setSelectedId(a.id)}>
                       <span className="font-bold text-slate-600 capitalize">{a.kind}</span>{" "}
                       <span className="text-slate-400">
-                        {a.text ? a.text.slice(0, 24) : a.kind === "highlight" ? "highlight" : "empty"}
+                        {a.text
+                          ? a.text.slice(0, 24)
+                          : a.kind === "highlight" || a.kind === "check"
+                            ? a.kind
+                            : a.kind === "signature"
+                              ? a.dataUrl
+                                ? "signed"
+                                : "not drawn yet"
+                              : "empty"}
                       </span>
                     </button>
+                    {editable(a) ? (
+                      <button
+                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-abyss-700"
+                        onClick={() => {
+                          setSelectedId(a.id);
+                          setEditingId(a.id);
+                        }}
+                        aria-label="Edit mark"
+                        title="Edit"
+                      >
+                        <PenLine className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
                     <button
                       className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                       onClick={() => setAnnotations((prev) => prev.filter((x) => x.id !== a.id))}
@@ -401,6 +486,7 @@ function EditModal({
   const [text, setText] = useState(annotation.text ?? "");
   const [size, setSize] = useState(annotation.size ?? 12);
   const [padRef, setPadRef] = useState<HTMLCanvasElement | null>(null);
+  const [inked, setInked] = useState(false);
   const drawing = useRef(false);
 
   const pointer = (e: React.PointerEvent, start = false) => {
@@ -420,6 +506,7 @@ function EditModal({
       ctx.strokeStyle = "#0f172a";
       ctx.lineTo(x, y);
       ctx.stroke();
+      if (!inked) setInked(true);
     }
   };
 
@@ -443,7 +530,10 @@ function EditModal({
               width={600}
               height={220}
               className="w-full cursor-crosshair rounded-xl border border-dashed border-slate-300 bg-slate-50"
-              onPointerDown={(e) => pointer(e, true)}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                pointer(e, true);
+              }}
               onPointerMove={(e) => pointer(e)}
               onPointerUp={() => (drawing.current = false)}
               onPointerLeave={() => (drawing.current = false)}
@@ -455,6 +545,7 @@ function EditModal({
                 onClick={() => {
                   const ctx = padRef?.getContext("2d");
                   if (padRef && ctx) ctx.clearRect(0, 0, padRef.width, padRef.height);
+                  setInked(false);
                 }}
               >
                 Clear
@@ -496,6 +587,8 @@ function EditModal({
           </button>
           <button
             className="btn-accent flex-1"
+            disabled={annotation.kind === "signature" && !inked}
+            title={annotation.kind === "signature" && !inked ? "Draw your signature first" : undefined}
             onClick={() => {
               if (annotation.kind === "signature" && padRef) {
                 onSave({ dataUrl: padRef.toDataURL("image/png") });
@@ -538,12 +631,23 @@ export function RedactTool() {
 
   const overlayRef = useRef<HTMLDivElement>(null);
   const pageBoxes = boxes[pageIndex] ?? [];
-  const scale = metrics ? metrics.width / (overlayRef.current?.clientWidth || metrics.width) : 1;
 
   const totalBoxes = useMemo(
     () => Object.values(boxes).reduce((n, list) => n + list.length, 0),
     [boxes],
   );
+
+  // Boxes belong to one specific set of bytes. Switching document (or a new version of it)
+  // must never carry them over — they would be burned onto the wrong pages.
+  useEffect(() => {
+    setBoxes({});
+    setPageIndex(0);
+    setConfirming(false);
+  }, [source?.id, source?.rev]);
+
+  useEffect(() => {
+    if (pageIndex > (source?.pageCount ?? 1) - 1) setPageIndex(0);
+  }, [pageIndex, source?.pageCount]);
 
   useEffect(() => {
     setDrawing(null);
@@ -551,10 +655,38 @@ export function RedactTool() {
 
   const rel = (e: React.PointerEvent) => {
     const box = overlayRef.current!.getBoundingClientRect();
+    const scale = metrics && box.width ? metrics.width / box.width : 1;
+    const clamp = (v: number, max: number | undefined) => Math.max(0, max === undefined ? v : Math.min(v, max));
     return {
-      x: (e.clientX - box.left) * scale,
-      y: (e.clientY - box.top) * scale,
+      x: clamp((e.clientX - box.left) * scale, metrics?.width),
+      y: clamp((e.clientY - box.top) * scale, metrics?.height),
     };
+  };
+
+  /** Add detected regions without mutating previous state and without duplicating boxes already queued. */
+  const addRegions = (found: Region[], idPrefix: string) => {
+    setBoxes((prev) => {
+      const next: Record<number, RedactBox[]> = { ...prev };
+      for (const r of found) {
+        const list = next[r.pageIndex] ? [...next[r.pageIndex]] : [];
+        const dup = list.some(
+          (b) => Math.abs(b.x - r.rect.x) < 0.5 && Math.abs(b.y - r.rect.y) < 0.5 && Math.abs(b.w - r.rect.w) < 0.5 && Math.abs(b.h - r.rect.h) < 0.5,
+        );
+        if (dup) continue;
+        list.push({
+          id: `${idPrefix}-${r.pageIndex}-${list.length}-${Math.random().toString(36).slice(2, 7)}`,
+          x: r.rect.x,
+          y: r.rect.y,
+          w: r.rect.w,
+          h: r.rect.h,
+          value: r.value,
+          kind: r.kind,
+          auto: true,
+        });
+        next[r.pageIndex] = list;
+      }
+      return next;
+    });
   };
 
   const finishDraw = () => {
@@ -582,27 +714,15 @@ export function RedactTool() {
       setProgress({ pct: 2, message: "Reading the text layer…" });
       const found = await findPhiRegions(source.bytes, (pct, message) => setProgress({ pct, message }));
       setProgress(null);
-      setBoxes((prev) => {
-        const next: Record<number, RedactBox[]> = { ...prev };
-        for (const r of found.regions) {
-          const list = next[r.pageIndex] ?? [];
-          list.push({
-            id: `auto-${r.pageIndex}-${list.length}-${r.value}`,
-            x: r.rect.x,
-            y: r.rect.y,
-            w: r.rect.w,
-            h: r.rect.h,
-            value: r.value,
-            kind: r.kind,
-            auto: true,
-          });
-          next[r.pageIndex] = list;
-        }
-        return next;
-      });
+      addRegions(found.regions, "auto");
+      const pages = new Set(found.regions.map((r) => r.pageIndex + 1));
       log(
-        `PHI scan found ${found.regions.length} candidate region(s) in the text layer${found.rotatedSkipped ? ` · ${found.rotatedSkipped} skipped (rotated page)` : ""}.`,
-        "ok",
+        found.regions.length
+          ? `PHI scan marked ${found.regions.length} candidate region(s) on page(s) ${Array.from(pages).sort((a, b) => a - b).join(", ")}${
+              found.wholeItems ? ` · ${found.wholeItems} on rotated/vertical text were boxed as whole text runs` : ""
+            }. Review every page before burning — names and free text are not detected.`
+          : "PHI scan found no structured identifiers in the text layer. Scanned pages have no text layer — mark them by hand.",
+        found.regions.length ? "ok" : "warn",
       );
     } catch (err) {
       setProgress(null);
@@ -619,25 +739,16 @@ export function RedactTool() {
       setProgress({ pct: 2, message: "Locating matches…" });
       const found = await findStringRegions(source.bytes, query.trim());
       setProgress(null);
-      setBoxes((prev) => {
-        const next = { ...prev };
-        for (const r of found) {
-          const list = next[r.pageIndex] ?? [];
-          list.push({
-            id: `q-${r.pageIndex}-${list.length}-${r.value}-${Math.random().toString(36).slice(2, 5)}`,
-            x: r.rect.x,
-            y: r.rect.y,
-            w: r.rect.w,
-            h: r.rect.h,
-            value: r.value,
-            kind: "search",
-            auto: true,
-          });
-          next[r.pageIndex] = list;
-        }
-        return next;
-      });
-      log(`Marked ${found.length} occurrence(s) of "${query}".`, found.length ? "ok" : "warn");
+      addRegions(
+        found.map((r) => ({ ...r, kind: "search" })),
+        "q",
+      );
+      log(
+        found.length
+          ? `Marked ${found.length} occurrence(s) of the search text.`
+          : "No occurrences of the search text in the text layer (scanned pages need manual boxes).",
+        found.length ? "ok" : "warn",
+      );
     } catch (err) {
       setProgress(null);
       setError(err instanceof Error ? err.message : "Search failed.");
@@ -716,6 +827,8 @@ export function RedactTool() {
                 ref={overlayRef}
                 className="absolute inset-0 cursor-crosshair touch-none"
                 onPointerDown={(e) => {
+                  if ((e.target as HTMLElement).closest("button")) return;
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
                   const p = rel(e);
                   setDrawing({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
                 }}
@@ -879,7 +992,7 @@ export function RedactTool() {
                   Cancel
                 </button>
                 <button className="btn-danger flex-1" onClick={() => void burn()}>
-                  <Move className="h-4 w-4" /> Yes, burn it
+                  <Flame className="h-4 w-4" /> Yes, burn it
                 </button>
               </div>
             </div>

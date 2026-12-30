@@ -8,6 +8,25 @@ export interface Release {
 /** Application release notes shown at the bottom of the Version history page. */
 export const CHANGELOG: Release[] = [
   {
+    version: "1.1.2",
+    period: "2026",
+    title: "Redaction accuracy, editor fixes and finished tool pages",
+    items: [
+      "Fixed: “Auto-detect PHI” and “Find & redact” boxed the wrong place on cropped or rotated pages; boxes now follow the text exactly, including rotated and vertical text.",
+      "Fixed: words split across several text runs on one line could escape the PHI scan; phone numbers in brackets now include the bracket.",
+      "Fixed: annotations could be dragged off the page, text marks did not scale with the zoom level, and a document could be exported with an empty signature box. Delete, Escape and double-click editing now work.",
+      "Fixed: highlights default to marker yellow instead of a translucent black box.",
+      "Fixed: Merge moved documents unpredictably; Organize gained bulk rotate, delete, keep, reverse and reset; a click now toggles page selection.",
+      "Fixed: tool pages kept results, selections or error messages from a previously selected document.",
+      "Fixed: rotated thumbnails overflowed their tiles.",
+      "Fixed: Stamp page-number preview, disabled button when nothing is enabled, and empty inputs no longer produce invalid sizes.",
+      "Fixed: DOCX line breaks, tabs and hex/emoji entities; legacy .doc and .rtf files are rejected with a clear message instead of failing.",
+      "Fixed: converted and compressed files are blanked of document info like every other save; the PDF version in Metadata is read correctly.",
+      "Fixed: same-origin beacons and WebSockets were wrongly blocked or logged by the network guard.",
+      "Server: stored MIME types are restricted so a download can never be served as HTML or script.",
+    ],
+  },
+  {
     version: "1.1.1",
     period: "2026",
     title: "Privacy fixes in redaction, page removal and metadata scrubbing",

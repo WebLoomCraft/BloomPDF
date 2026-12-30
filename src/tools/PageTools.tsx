@@ -1,5 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Download, LayoutGrid, Package, Plus, Scissors, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowDownUp,
+  ArrowUp,
+  CheckSquare,
+  Download,
+  LayoutGrid,
+  Package,
+  Plus,
+  RotateCcw,
+  RotateCw,
+  Scissors,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useSession, type SessionFile } from "../state/session";
 import { TOOL_BY_ID } from "./registry";
 import { ActionBar, OptionGroup, ToolLayout } from "../components/ToolLayout";
@@ -24,6 +38,17 @@ function buildTiles(files: SessionFile[]): PageTileData[] {
   return out;
 }
 
+/** Click toggles a page in or out of the selection. */
+function toggler(setSelected: React.Dispatch<React.SetStateAction<Set<string>>>) {
+  return (key: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+}
+
 function fileMapOf(files: SessionFile[]): Record<string, PageGridFile> {
   const map: Record<string, PageGridFile> = {};
   for (const f of files) map[f.id] = { name: f.name, bytes: f.bytes, docKey: `${f.id}#${f.rev}` };
@@ -37,12 +62,13 @@ export function MergeTool() {
   const pdfs = pdfFilesOf(files).filter((f) => !f.derived);
   const [tiles, setTiles] = useState<PageTileData[]>(() => buildTiles(pdfs));
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const toggleSelect = toggler(setSelected);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ before: number; after: number } | null>(null);
 
   const syncKey = pdfs.map((f) => `${f.id}:${f.rev}:${f.pageCount}`).join("|");
   useEffect(() => {
-        setTiles((prev) => {
+    setTiles((prev) => {
       const fresh = buildTiles(pdfs);
       const valid = new Set(fresh.map((t) => t.key));
       const kept = prev.filter((t) => valid.has(t.key));
@@ -54,7 +80,9 @@ export function MergeTool() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [syncKey]);
 
-  const fileMap = useMemo(() => fileMapOf(pdfs), [pdfs]);
+  // `pdfs` is a new array every render; key the memo on what actually matters.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const fileMap = useMemo(() => fileMapOf(pdfs), [syncKey]);
 
   const move = useCallback((from: number, to: number) => {
     setTiles((prev) => {
@@ -65,18 +93,43 @@ export function MergeTool() {
     });
   }, []);
 
+  /**
+   * Move every page of one document past the neighbouring document's pages. The document's
+   * pages are gathered into one block (keeping their relative order), even if they had been
+   * dragged apart.
+   */
   const moveFile = (id: string, dir: -1 | 1) => {
     setTiles((prev) => {
-      const idx = prev.findIndex((t) => t.fileId === id);
-      if (idx < 0) return prev;
-      const span = prev.filter((t) => t.fileId === id).length;
-      const target = idx + dir * span;
-      if (target < 0 || target >= prev.length) return prev;
-      const block = prev.slice(idx, idx + span);
-      const rest = [...prev.slice(0, idx), ...prev.slice(idx + span)];
-      rest.splice(Math.max(0, Math.min(rest.length, dir > 0 ? target - span : target)), 0, ...block);
-      return rest;
+      const block = prev.filter((t) => t.fileId === id);
+      if (!block.length) return prev;
+      const rest = prev.filter((t) => t.fileId !== id);
+      const first = prev.findIndex((t) => t.fileId === id);
+      // Where the block currently sits among the other tiles.
+      const at = prev.slice(0, first).filter((t) => t.fileId !== id).length;
+      let insert: number;
+      if (dir < 0) {
+        if (at === 0) return prev;
+        const neighbour = rest[at - 1].fileId;
+        insert = at - 1;
+        while (insert > 0 && rest[insert - 1].fileId === neighbour) insert--;
+      } else {
+        if (at >= rest.length) return prev;
+        const neighbour = rest[at].fileId;
+        insert = at + 1;
+        while (insert < rest.length && rest[insert].fileId === neighbour) insert++;
+      }
+      return [...rest.slice(0, insert), ...block, ...rest.slice(insert)];
     });
+  };
+
+  const removeSelected = () => {
+    setTiles((prev) => prev.filter((t) => !selected.has(t.key)));
+    setSelected(new Set());
+  };
+
+  const resetOrder = () => {
+    setTiles(buildTiles(pdfs));
+    setSelected(new Set());
   };
 
   const exportMerged = async () => {
@@ -101,7 +154,6 @@ export function MergeTool() {
         "ok",
       );
       setProgress(null);
-      
     } catch (err) {
       setProgress(null);
       setError(err instanceof Error ? err.message : "Merge failed.");
@@ -118,10 +170,16 @@ export function MergeTool() {
               Page order · {tiles.length} page{tiles.length === 1 ? "" : "s"} from {pdfs.length} document
               {pdfs.length === 1 ? "" : "s"}
             </h3>
-            <div className="flex items-center gap-2">
-              <Badge tone="slate">Drag to reorder</Badge>
-              <button className="btn-ghost text-xs" onClick={() => setSelected(new Set())}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="slate">Drag to reorder · click to select</Badge>
+              <button className="btn-ghost text-xs" onClick={removeSelected} disabled={!selected.size}>
+                <Trash2 className="h-3.5 w-3.5" /> Leave out {selected.size || ""} selected
+              </button>
+              <button className="btn-ghost text-xs" onClick={() => setSelected(new Set())} disabled={!selected.size}>
                 Clear selection
+              </button>
+              <button className="btn-ghost text-xs" onClick={resetOrder} title="Restore every page in document order">
+                <RotateCcw className="h-3.5 w-3.5" /> Reset
               </button>
             </div>
           </div>
@@ -131,14 +189,7 @@ export function MergeTool() {
               fileMap={fileMap}
               selected={selected}
               onMove={move}
-              onSelect={(key, additive) =>
-                setSelected((prev) => {
-                  const next = new Set(prev);
-                  if (additive && next.has(key)) next.delete(key);
-                  else next.add(key);
-                  return next;
-                })
-              }
+              onSelect={toggleSelect}
             />
           ) : (
             <EmptyState icon={<Plus className="h-6 w-6" />} title="Drop claim packets to merge">
@@ -199,7 +250,10 @@ export function MergeTool() {
                 multiple
                 accept="application/pdf"
                 className="hidden"
-                onChange={(e) => void addFiles(Array.from(e.target.files ?? []))}
+                onChange={(e) => {
+                  void addFiles(Array.from(e.target.files ?? []));
+                  e.target.value = "";
+                }}
               />
             </label>
           </OptionGroup>
@@ -238,15 +292,17 @@ export function OrganizeTool() {
   const [tiles, setTiles] = useState<PageTileData[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const toggleSelect = toggler(setSelected);
 
   const source = pdfs.find((f) => f.id === sourceId) ?? pdfs[0];
 
   useEffect(() => {
+    setSelected(new Set());
     if (!source) {
       setTiles([]);
       return;
     }
-        setTiles(buildTiles([source]));
+    setTiles(buildTiles([source]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source?.id, source?.rev, source?.pageCount]);
 
@@ -272,7 +328,37 @@ export function OrganizeTool() {
       next.splice(i + 1, 0, copy);
       return next;
     });
-  const remove = (key: string) => setTiles((prev) => prev.filter((t) => t.key !== key));
+  const remove = (key: string) => {
+    setTiles((prev) => prev.filter((t) => t.key !== key));
+    setSelected((prev) => {
+      if (!prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+  };
+
+  // Bulk actions. Rotate applies to the selection, or to every page when nothing is selected.
+  const rotateSelected = (deg: 90 | 180 | 270) =>
+    setTiles((prev) =>
+      prev.map((t) => (!selected.size || selected.has(t.key) ? { ...t, rotation: (t.rotation + deg) % 360 } : t)),
+    );
+  const deleteSelected = () => {
+    setTiles((prev) => prev.filter((t) => !selected.has(t.key)));
+    setSelected(new Set());
+  };
+  const keepSelected = () => {
+    setTiles((prev) => prev.filter((t) => selected.has(t.key)));
+    setSelected(new Set());
+  };
+  const reverse = () => setTiles((prev) => [...prev].reverse());
+  const selectAll = () => setSelected(new Set(tiles.map((t) => t.key)));
+  const resetAll = () => {
+    if (source) setTiles(buildTiles([source]));
+    setSelected(new Set());
+  };
+  const changed =
+    !!source && (tiles.length !== source.pageCount || tiles.some((t, i) => t.pageIndex !== i || t.rotation !== 0));
 
   const exportOrganized = async () => {
     if (!source) return;
@@ -321,14 +407,7 @@ export function OrganizeTool() {
               onRotate={rotate}
               onDuplicate={duplicate}
               onDelete={remove}
-              onSelect={(key, additive) =>
-                setSelected((prev) => {
-                  const next = new Set(prev);
-                  if (additive && next.has(key)) next.delete(key);
-                  else next.add(key);
-                  return next;
-                })
-              }
+              onSelect={toggleSelect}
             />
           ) : (
             <EmptyState icon={<LayoutGridIcon />} title="No pages to organize">
@@ -355,13 +434,55 @@ export function OrganizeTool() {
             <Switch
               checked
               label="Preserve manual rotations"
-              hint="Rotations are written as absolute /Rotate values on the copied page object."
+              hint="The rotation chosen here is added to the page's existing /Rotate value on the copied page object."
               locked
             />
           </OptionGroup>
 
+          <OptionGroup
+            title="Bulk actions"
+            desc={
+              selected.size
+                ? `${selected.size} page${selected.size === 1 ? "" : "s"} selected. Click a selected page again to deselect it.`
+                : "Click pages to select them. With nothing selected, rotation applies to every page."
+            }
+          >
+            <div className="grid grid-cols-3 gap-1.5">
+              <button className="btn-ghost px-2 py-1.5 text-xs" disabled={!tiles.length} onClick={() => rotateSelected(90)}>
+                <RotateCw className="h-3.5 w-3.5" /> 90°
+              </button>
+              <button className="btn-ghost px-2 py-1.5 text-xs" disabled={!tiles.length} onClick={() => rotateSelected(180)}>
+                <RotateCw className="h-3.5 w-3.5" /> 180°
+              </button>
+              <button className="btn-ghost px-2 py-1.5 text-xs" disabled={!tiles.length} onClick={() => rotateSelected(270)}>
+                <RotateCcw className="h-3.5 w-3.5" /> 270°
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button className="btn-ghost px-2 py-1.5 text-xs hover:text-rose-600" disabled={!selected.size} onClick={deleteSelected}>
+                <Trash2 className="h-3.5 w-3.5" /> Delete selected
+              </button>
+              <button className="btn-ghost px-2 py-1.5 text-xs" disabled={!selected.size} onClick={keepSelected}>
+                Keep only selected
+              </button>
+              <button className="btn-ghost px-2 py-1.5 text-xs" disabled={tiles.length < 2} onClick={reverse}>
+                <ArrowDownUp className="h-3.5 w-3.5" /> Reverse order
+              </button>
+              <button
+                className="btn-ghost px-2 py-1.5 text-xs"
+                disabled={!tiles.length}
+                onClick={() => (selected.size === tiles.length ? setSelected(new Set()) : selectAll())}
+              >
+                <CheckSquare className="h-3.5 w-3.5" /> {selected.size === tiles.length && tiles.length ? "Select none" : "Select all"}
+              </button>
+            </div>
+            <button className="btn-ghost w-full px-2 py-1.5 text-xs" disabled={!changed} onClick={resetAll}>
+              <RotateCcw className="h-3.5 w-3.5" /> Reset to the original page order
+            </button>
+          </OptionGroup>
+
           <ActionBar note="Duplicated and rotated pages are emitted as fresh objects — the source buffer is never mutated.">
-            <button className="btn-primary flex-1" disabled={!tiles.length} onClick={() => void exportOrganized()}>
+            <button className="btn-primary flex-1" disabled={!tiles.length || !changed} title={changed ? undefined : "Nothing has changed yet"} onClick={() => void exportOrganized()}>
               <Download className="h-4 w-4" /> Export organized PDF
             </button>
           </ActionBar>
@@ -386,10 +507,15 @@ export function SplitTool() {
   const [everyN, setEveryN] = useState(1);
   const [asZip, setAsZip] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const toggleSelect = toggler(setSelected);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ count: number; size: number } | null>(null);
 
   const source = pdfs.find((f) => f.id === sourceId) ?? pdfs[0];
+  useEffect(() => {
+    setSelected(new Set());
+    setDone(null);
+  }, [source?.id, source?.rev]);
   const tiles = useMemo(
     () => (source ? buildTiles([source]).map((t) => ({ ...t, label: `p${t.pageIndex + 1}` })) : []),
     [source?.id, source?.rev, source?.pageCount],
@@ -459,14 +585,7 @@ export function SplitTool() {
               tiles={tiles}
               fileMap={fileMap}
               selected={selected}
-              onSelect={(key, additive) =>
-                setSelected((prev) => {
-                  const next = new Set(prev);
-                  if (additive && next.has(key)) next.delete(key);
-                  else next.add(key);
-                  return next;
-                })
-              }
+              onSelect={toggleSelect}
             />
           ) : (
             <EmptyState icon={<Scissors className="h-6 w-6" />} title="Nothing to split">

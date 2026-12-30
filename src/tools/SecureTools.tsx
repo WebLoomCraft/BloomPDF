@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, FileCheck2, KeyRound, ScanSearch, ShieldCheck, ShieldOff } from "lucide-react";
+import { Download, Eraser, FileCheck2, KeyRound, ScanSearch, ShieldCheck, ShieldOff } from "lucide-react";
 import { useSession } from "../state/session";
 import { TOOL_BY_ID } from "./registry";
 import { ActionBar, OptionGroup, ToolLayout } from "../components/ToolLayout";
@@ -18,6 +18,7 @@ import { publish } from "../lib/publisher";
 import { extractPagesText } from "../lib/pdfjs";
 import { PHI_KIND_SUMMARY, scanForPhi, type PhiHit } from "../lib/phiScan";
 import { formatBytes } from "../lib/format";
+import { navigate } from "../components/Files";
 
 function useSource() {
   const { files } = useSession();
@@ -51,13 +52,19 @@ export function FlattenTool() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let alive = true;
     setFields(null);
+    setError(null);
     if (!source) return;
     setLoading(true);
     listFormFields(source.bytes)
-      .then(setFields)
-      .catch(() => setFields([]))
-      .finally(() => setLoading(false));
+      .then((f) => alive && setFields(f))
+      .catch(() => alive && setFields([]))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source?.id, source?.rev]);
 
   const run = async () => {
@@ -156,13 +163,20 @@ export function MetadataTool() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
+  useEffect(() => setDone(null), [source?.id]);
+
   useEffect(() => {
+    let alive = true;
     setMeta(null);
-    setDone(null);
+    setError(null);
     if (!source) return;
     readMetadata(source.bytes)
-      .then(setMeta)
-      .catch((e) => setError(e instanceof Error ? e.message : "Could not read metadata"));
+      .then((m) => alive && setMeta(m))
+      .catch((e) => alive && setError(e instanceof Error ? e.message : "Could not read metadata"));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source?.id, source?.rev]);
 
   const rows: [string, string][] = meta
@@ -184,7 +198,16 @@ export function MetadataTool() {
     : [];
 
   const leaking = meta
-    ? Boolean(meta.title || meta.author || meta.subject || meta.creator || meta.producer || meta.hasXmp || meta.annotationCount)
+    ? Boolean(
+        meta.title ||
+          meta.author ||
+          meta.subject ||
+          meta.keywords ||
+          meta.creator ||
+          meta.producer ||
+          meta.hasXmp ||
+          meta.annotationCount,
+      )
     : false;
 
   const run = async () => {
@@ -290,6 +313,11 @@ export function ProtectTool() {
   });
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDone(null);
+    setError(null);
+  }, [source?.id]);
 
   const strength = useMemo(() => {
     let s = 0;
@@ -456,7 +484,17 @@ export function SearchTool() {
   const [hits, setHits] = useState<PhiHit[]>([]);
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<{ page: number; line: string }[]>([]);
+  const [searched, setSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Results describe one specific set of bytes — never show them next to a different document.
+  useEffect(() => {
+    setPages(null);
+    setHits([]);
+    setMatches([]);
+    setSearched(false);
+    setError(null);
+  }, [source?.id, source?.rev]);
 
   const load = async () => {
     if (!source) return;
@@ -487,6 +525,7 @@ export function SearchTool() {
   }, [hits]);
 
   const doSearch = () => {
+    setSearched(Boolean(pages && query.trim()));
     if (!pages || !query.trim()) return setMatches([]);
     const q = query.toLowerCase();
     const out: { page: number; line: string }[] = [];
@@ -558,16 +597,29 @@ export function SearchTool() {
                 ) : (
                   <Notice tone="ok" title="No structured identifiers found">
                     The regex sweep found nothing. It cannot detect names or free-text PHI — always review
-                    visually, or jump to the Redaction tool and mark them by hand.
+                    visually, or{" "}
+                    <button className="font-bold underline" onClick={() => navigate("redact")}>
+                      jump to the Redaction tool
+                    </button>{" "}
+                    and mark them by hand.
                   </Notice>
                 )}
               </>
             )}
           </div>
 
+          {searched && !matches.length ? (
+            <Notice tone="info" title="No matches">
+              The search text does not occur in the extracted text layer.
+            </Notice>
+          ) : null}
+
           {matches.length ? (
             <div className="card p-4">
-              <h3 className="mb-2 text-sm font-bold text-slate-700">Search results</h3>
+              <h3 className="mb-2 text-sm font-bold text-slate-700">
+                Search results · {matches.length}
+                {matches.length === 120 ? "+" : ""} line{matches.length === 1 ? "" : "s"}
+              </h3>
               <ul className="space-y-1.5">
                 {matches.map((m, i) => (
                   <li key={i} className="rounded-lg bg-slate-50 px-3 py-2 text-[11px]">
@@ -603,6 +655,16 @@ export function SearchTool() {
               <ScanSearch className="h-3.5 w-3.5" /> Extract & scan
             </button>
           </OptionGroup>
+          {hits.length ? (
+            <OptionGroup title="Next step" desc="Flags are only a report — nothing has been removed yet.">
+              <button className="btn-danger w-full text-xs" onClick={() => navigate("redact")}>
+                <Eraser className="h-3.5 w-3.5" /> Open Permanent Redaction
+              </button>
+              <p className="text-[11px] leading-snug text-slate-400">
+                Then press “Auto-detect PHI in text layer” to box the same identifiers and burn them out.
+              </p>
+            </OptionGroup>
+          ) : null}
           <OptionGroup title="Find text">
             <input
               className="input"

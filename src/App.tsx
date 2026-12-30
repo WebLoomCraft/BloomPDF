@@ -4,6 +4,7 @@ import { Home, Workspace } from "./views";
 import { HistoryPage } from "./views/History";
 import { PrivacyLedger, TopBar } from "./components/Shell";
 import { Modal, Notice } from "./components/primitives";
+import { isNavTarget } from "./components/Files";
 import { installPrivacyKernel } from "./lib/privacy";
 import { ensurePdfWorker } from "./lib/pdfjs";
 import type { ToolId } from "./tools/registry";
@@ -20,7 +21,8 @@ function Shell() {
 
   useEffect(() => {
     const onNav = (e: Event) => {
-      const to = (e as CustomEvent<"home" | "history">).detail;
+      const to = (e as CustomEvent<unknown>).detail;
+      if (!isNavTarget(to)) return;
       setView(to);
       window.scrollTo({ top: 0 });
     };
@@ -38,8 +40,11 @@ function Shell() {
     <div className="min-h-screen">
       <TopBar
         view={view === "history" ? "history" : "home"}
-        onNavigate={(v) => setView(v)}
-                onShowLedger={() => setLedgerOpen(true)}
+        onNavigate={(v) => {
+          setView(v);
+          window.scrollTo({ top: 0 });
+        }}
+        onShowLedger={() => setLedgerOpen(true)}
         onWipe={() => (dirty ? setConfirmWipe(true) : wipe("Manual wipe"))}
       />
 
@@ -78,8 +83,6 @@ function Shell() {
           </div>
         </div>
       ) : null}
-
-      
     </div>
   );
 }
