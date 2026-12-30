@@ -87,6 +87,18 @@ function classify(rawUrl: unknown): { url: string; allowed: boolean } {
   return { url, allowed };
 }
 
+/** ws(s)://host is the same origin as http(s)://host for our purposes. */
+function socketAsHttp(rawUrl: string | URL): string {
+  try {
+    const u = new URL(String(rawUrl), window.location.href);
+    if (u.protocol === "ws:") u.protocol = "http:";
+    else if (u.protocol === "wss:") u.protocol = "https:";
+    return u.href;
+  } catch {
+    return String(rawUrl);
+  }
+}
+
 const BLOCKED_MESSAGE =
   "[ClearPacket] Outbound network request blocked. This application runs entirely in browser RAM " +
   "and never transmits document content. Set window.__clearpacket.bypass() (session-only, in-memory) " +
@@ -129,12 +141,13 @@ export function installPrivacyKernel(): void {
   const NativeWebSocket = window.WebSocket;
   class GuardedWebSocket extends NativeWebSocket {
     constructor(url: string | URL, protocols?: string | string[]) {
-      const { allowed } = classify(url);
+      const { allowed } = classify(socketAsHttp(url));
       if (!bypassed && !allowed) {
         record("websocket", String(url), true);
         throw new DOMException(BLOCKED_MESSAGE, "SecurityError");
       }
-      record("websocket", String(url), false);
+      // Only cross-origin sockets (possible with the debug bypass) belong in the ledger.
+      if (!allowed) record("websocket", String(url), false);
       super(url, protocols);
     }
   }
@@ -142,14 +155,16 @@ export function installPrivacyKernel(): void {
 
   // ─── 4. sendBeacon ──────────────────────────────────────────────────────────
   if (navigator.sendBeacon) {
-    navigator.sendBeacon = ((url: string | URL) => {
+    const nativeBeacon = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = ((url: string | URL, data?: BodyInit | null) => {
       const { allowed } = classify(url);
       if (!bypassed && !allowed) {
         record("beacon", String(url), true);
         return false;
       }
-      record("beacon", String(url), false);
-      return true;
+      if (!allowed) record("beacon", String(url), false);
+      // Same-origin (or explicitly bypassed) beacons are actually sent, not silently dropped.
+      return nativeBeacon(url, data);
     }) as typeof navigator.sendBeacon;
   }
 

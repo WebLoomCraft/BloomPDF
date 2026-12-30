@@ -43,6 +43,13 @@ export function PageGrid({
 }) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
+  // width / height of each rendered page, so quarter-turned thumbnails can be shrunk to fit their tile.
+  const [aspects, setAspects] = useState<Record<string, number>>({});
+  const noteAspect = (id: string, w: number, h: number) => {
+    const a = w / h;
+    if (!Number.isFinite(a) || a <= 0) return;
+    setAspects((prev) => (Math.abs((prev[id] ?? 0) - a) < 1e-3 ? prev : { ...prev, [id]: a }));
+  };
 
   return (
     <div className={cn("grid gap-3", columns)}>
@@ -50,6 +57,12 @@ export function PageGrid({
         const file = fileMap[tile.fileId];
         const isSelected = selected.has(tile.key);
         const isOver = overIndex === index && dragIndex !== null && dragIndex !== index;
+        const pageId = `${file?.docKey ?? tile.fileId}:${tile.pageIndex}`;
+        const quarter = (((tile.rotation % 360) + 360) % 360) % 180 === 90;
+        const aspect = aspects[pageId] ?? 0.773;
+        // A 90°/270° turn swaps the visual width and height; scaling by min(a, 1/a) keeps the
+        // rotated page inside the box the unrotated page occupies.
+        const fit = quarter ? Math.min(aspect, 1 / aspect) : 1;
         return (
           <div
             key={tile.key}
@@ -89,10 +102,16 @@ export function PageGrid({
             >
               <div
                 className="w-full [&>canvas]:rounded-md"
-                style={{ transform: `rotate(${tile.rotation}deg)` }}
+                style={{ transform: `rotate(${tile.rotation}deg) scale(${fit})`, transition: "transform 150ms ease" }}
               >
                 {file ? (
-                  <PageCanvas docId={file.docKey} bytes={file.bytes} pageIndex={tile.pageIndex} quality={0.5} />
+                  <PageCanvas
+                    docId={file.docKey}
+                    bytes={file.bytes}
+                    pageIndex={tile.pageIndex}
+                    quality={0.5}
+                    onMetrics={(m) => noteAspect(pageId, m.width, m.height)}
+                  />
                 ) : (
                   <div className="flex h-32 items-center justify-center text-xs text-slate-400">unavailable</div>
                 )}

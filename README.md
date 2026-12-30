@@ -86,7 +86,7 @@ All endpoints are same-origin and send `Cache-Control: no-store`. The token is a
 ## Tests
 
 ```bash
-node --test tests/          # server: quota, encryption at rest, versions, idle expiry, boot purge, headers
+npm test                    # server: quota, encryption at rest, versions, idle expiry, boot purge, headers
                             # engine: redaction leaks, removed pages, hidden data, mark placement, forms, passwords
 npx tsc --noEmit && npm run build
 ```

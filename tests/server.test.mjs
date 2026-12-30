@@ -1,4 +1,4 @@
-// Dependency-free tests for the temporary-workspace server.  Run: node --test tests/
+// Dependency-free tests for the temporary-workspace server.  Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -193,6 +193,32 @@ test("static app is served with strict headers; traversal is refused", async () 
         .on("error", reject);
     });
     assert.ok(status === 403 || status === 404, `traversal returned ${status}`);
+  } finally {
+    await t.done();
+  }
+});
+
+test("a stored MIME type can never make a download render as HTML or script", async () => {
+  const t = await boot();
+  try {
+    const token = await t.session();
+    const typeOf = async (mime) => {
+      const res = await t.call(
+        "/api/files",
+        { method: "POST", body: Buffer.from("<script>alert(1)</script>"), headers: { "X-File-Name": "x", "X-File-Mime": mime } },
+        token,
+      );
+      const { file } = await res.json();
+      const raw = await t.call(`/api/files/${file.id}/versions/1/raw`, {}, token);
+      await raw.arrayBuffer();
+      return raw.headers.get("content-type");
+    };
+    assert.equal(await typeOf("application/pdf"), "application/pdf");
+    assert.equal(await typeOf("image/png"), "image/png");
+    assert.equal(await typeOf("text/html"), "application/octet-stream");
+    assert.equal(await typeOf("image/svg+xml"), "application/octet-stream");
+    assert.equal(await typeOf("text/plain; charset=utf-7"), "application/octet-stream");
+    assert.equal(await typeOf(""), "application/octet-stream");
   } finally {
     await t.done();
   }

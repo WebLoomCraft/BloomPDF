@@ -27,13 +27,13 @@ export function parseRanges(input: string, total: number): number[][] {
     if (!part) continue;
     const range = part.match(/^(\d+)-(\d+)$/);
     if (range) {
-      let start = parseInt(range[1], 10);
-      let end = parseInt(range[2], 10);
+      const start = parseInt(range[1], 10);
+      const end = parseInt(range[2], 10);
       if (Number.isNaN(start) || Number.isNaN(end)) continue;
-      start = Math.max(1, Math.min(start, total));
-      end = Math.max(1, Math.min(end, total));
-      const lo = Math.min(start, end);
-      const hi = Math.max(start, end);
+      const lo = Math.max(1, Math.min(start, end));
+      const hi = Math.min(total, Math.max(start, end));
+      // A range entirely outside the document resolves to nothing instead of the last page.
+      if (lo > hi) continue;
       const group: number[] = [];
       for (let i = lo; i <= hi; i++) group.push(i - 1);
       groups.push(group);
@@ -44,21 +44,6 @@ export function parseRanges(input: string, total: number): number[][] {
     groups.push([single - 1]);
   }
   return groups;
-}
-
-export function downloadBlob(blob: Blob, filename: string): string {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  // Revoke as soon as the current task settles — the file is already handed to
-  // the browser's download manager, so the bytes do not need to stay reachable.
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-  return url;
 }
 
 export function nowStamp(): string {

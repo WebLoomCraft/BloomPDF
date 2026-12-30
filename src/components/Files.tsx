@@ -4,9 +4,16 @@ import { useSession, type Mode } from "../state/session";
 import { Notice, Progress } from "./primitives";
 import { formatBytes } from "../lib/format";
 import { cn } from "../utils/cn";
+import { TOOL_BY_ID, type ToolId } from "../tools/registry";
 
-export function navigate(to: "home" | "history") {
-  window.dispatchEvent(new CustomEvent("cp:nav", { detail: to }));
+export const isNavTarget = (v: unknown): v is NavTarget =>
+  v === "home" || v === "history" || (typeof v === "string" && v in TOOL_BY_ID);
+
+export type NavTarget = "home" | "history" | ToolId;
+
+/** Switch the top-level view from anywhere (App listens for this event). */
+export function navigate(to: NavTarget) {
+  window.dispatchEvent(new CustomEvent<NavTarget>("cp:nav", { detail: to }));
 }
 
 export function useNow(ms = 1000) {
@@ -22,8 +29,6 @@ export function formatClock(totalSeconds: number) {
   const s = Math.max(0, Math.round(totalSeconds));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
-
-
 
 /** Choose where documents live while you edit them. */
 export function ModeSwitch({ compact }: { compact?: boolean }) {

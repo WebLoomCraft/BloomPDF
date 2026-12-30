@@ -44,11 +44,10 @@ export function liveHandles(): { urls: number; blobs: number; buffers: number; b
 
 /** Detach every handle we own. Returns the number of handles released. */
 export function wipeHandles(): number {
-  let released = urls.size + blobs.size + buffers.size;
+  const released = urls.size + blobs.size + buffers.size;
   for (const url of Array.from(urls)) revoke(url);
   blobs.clear();
   buffers.clear();
-  released += urls.size;
   try {
     // Best-effort hint to the JS engine that a large amount of memory is free.
     (window as any).gc?.();

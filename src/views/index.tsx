@@ -189,7 +189,7 @@ export function Home({ onOpenTool }: { onOpenTool: (id: ToolId) => void }) {
 }
 
 export function Workspace({ toolId, onBack }: { toolId: ToolId; onBack: () => void }) {
-    const { files, mode } = useSession();
+  const { files, mode, server } = useSession();
   const tool = TOOL_BY_ID[toolId];
   const Component = TOOL_COMPONENTS[toolId];
   const needsPdf = toolId !== "convert";
@@ -211,9 +211,9 @@ export function Workspace({ toolId, onBack }: { toolId: ToolId; onBack: () => vo
               <p className="mt-1 text-[13px] text-slate-500">{tool.blurb}</p>
             </div>
             <Dropzone />
-                        <Notice tone="info" title={mode === "server" ? "Temporary server workspace" : "Nothing is uploaded"}>
+            <Notice tone="info" title={mode === "server" ? "Temporary server workspace" : "Nothing is uploaded"}>
               {mode === "server"
-                ? "Files are stored encrypted in a temporary workspace (500 MB max) and deleted after 30 minutes of inactivity, when you clear the session, or when the tab closes."
+                ? `Files are stored encrypted in a temporary workspace (${formatBytes(server.maxBytes, 0)} max) and deleted after ${Math.round(server.idleMs / 60000)} minutes of inactivity, when you clear the session, or when the tab closes.`
                 : "Files are read into an ArrayBuffer held by this React tree. Close the tab and it is gone."}
             </Notice>
           </div>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Database,
   Eraser,
-    FileUp,
+  FileUp,
   HardDrive,
   History as HistoryIcon,
   RadioTower,
@@ -20,7 +20,7 @@ import { cn } from "../utils/cn";
 
 export function TopBar({
   view,
-    onNavigate,
+  onNavigate,
   onShowLedger,
   onWipe,
 }: {
@@ -64,7 +64,7 @@ export function TopBar({
           </span>
         </div>
 
-                <span
+        <span
           className={cn(
             "hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold tracking-wide text-white uppercase lg:inline-flex",
             mode === "server" ? "bg-sky-700" : "pulse-ring bg-emerald-600",
@@ -171,7 +171,7 @@ export function TopBar({
 }
 
 export function Dropzone({ compact }: { compact?: boolean }) {
-      const { addFiles, log, mode, server } = useSession();
+  const { addFiles, log, mode, server } = useSession();
   const [dragging, setDragging] = useState(false);
   const [rejects, setRejects] = useState<{ name: string; reason: string }[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -184,7 +184,7 @@ export function Dropzone({ compact }: { compact?: boolean }) {
   };
 
   return (
-        <div className={cn("space-y-2", compact && "space-y-1")}>
+    <div className={cn("space-y-2", compact && "space-y-1")}>
       <ModeSwitch compact={compact} />
       <div
         onDragOver={(e) => {
@@ -201,7 +201,10 @@ export function Dropzone({ compact }: { compact?: boolean }) {
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") inputRef.current?.click();
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            inputRef.current?.click();
+          }
         }}
         className={cn(
           "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed text-center transition",
@@ -255,7 +258,7 @@ export function Dropzone({ compact }: { compact?: boolean }) {
         </Notice>
       ) : null}
 
-            <FileList />
+      <FileList />
     </div>
   );
 }

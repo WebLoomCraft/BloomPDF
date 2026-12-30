@@ -12,8 +12,10 @@ Do **not** open a public GitHub issue for anything you believe could expose PHI.
 2. You will receive an acknowledgement within **3 business days**.
 3. Triage verdict within **14 days**; patch or mitigation for High/Critical within **30 days**.
 
-Please test only against your own documents on your own machine. ClearPacket performs zero
-network egress, so there is no test account, no sandbox tenant and no server-side component.
+Please test only against your own documents on your own machine. In local mode ClearPacket
+performs zero network egress, so there is no test account or sandbox tenant. The optional
+temporary-workspace server (§3a) is self-hosted — test it on your own instance, never on someone
+else's deployment.
 
 ---
 
@@ -28,7 +30,7 @@ network egress, so there is no test account, no sandbox tenant and no server-sid
 
 ## 3. Architecture summary
 
-ClearPacket is a **static single-page application with no backend**. The production build is one
+By default ClearPacket is a **static single-page application with no backend** (the optional server is described in §3a). The production build is one
 HTML document plus an offline service worker, both served read-only. All PDF parsing, editing,
 rasterisation, compression, redaction and encryption happens in JavaScript / WebAssembly inside the
 user's browser tab.
@@ -138,7 +140,7 @@ if you self-host on shared infrastructure that could observe request logs.
 
 ## 6. Verification & acceptance criteria
 
-Server-side guarantees (quota, encryption at rest, idle deletion, wipe, single-use tickets) are covered by the dependency-free suite in `tests/server.test.mjs` — run `node --test tests/`. The browser-level checks below are written as acceptance criteria for a Playwright/Cypress suite and as manual audit steps; they are not yet automated in this repository.
+Server-side guarantees (quota, encryption at rest, idle deletion, wipe, single-use tickets) are covered by the dependency-free suite in `tests/server.test.mjs` — run `npm test`. The browser-level checks below are written as acceptance criteria for a Playwright/Cypress suite and as manual audit steps; they are not yet automated in this repository.
 
 | # | Test                    | Assertion                                                                                                    |
 | - | ----------------------- | ------------------------------------------------------------------------------------------------------------ |

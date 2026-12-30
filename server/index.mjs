@@ -81,6 +81,17 @@ const TYPES = {
   ".woff2": "font/woff2",
 };
 
+/**
+ * The stored MIME type is echoed back as Content-Type on download, so only a plain
+ * `type/subtype` is accepted, and never one a browser would render as an active document.
+ */
+function safeMime(raw) {
+  const m = String(raw).trim().toLowerCase().slice(0, 100);
+  if (!/^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/.test(m)) return "application/octet-stream";
+  if (/html|xml|javascript|ecmascript|svg/.test(m)) return "application/octet-stream";
+  return m;
+}
+
 export async function startServer(overrides = {}) {
   const cfg = loadConfig(overrides);
 
@@ -324,8 +335,6 @@ export async function startServer(overrides = {}) {
       return send(res, 200, meta(ws));
     }
 
-    
-
     let mm;
 
     if ((mm = p.match(/^\/api\/files\/([\w-]+)$/)) && m === "DELETE") {
@@ -470,7 +479,7 @@ export async function startServer(overrides = {}) {
             const f = {
               id: rid(9),
               name: header(req, "x-file-name", "document").slice(0, 200),
-              mime: header(req, "x-file-mime", "application/octet-stream").slice(0, 100) || "application/octet-stream",
+              mime: safeMime(header(req, "x-file-mime", "")),
               createdAt: now(),
               current: 1,
               nextN: 2,
