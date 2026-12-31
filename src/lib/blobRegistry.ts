@@ -7,16 +7,10 @@
 
 const urls = new Set<string>();
 const blobs = new Set<Blob>();
-const buffers = new Set<ArrayBuffer>();
 
 export function trackBlob(blob: Blob): Blob {
   blobs.add(blob);
   return blob;
-}
-
-export function trackBuffer(buffer: ArrayBuffer): ArrayBuffer {
-  buffers.add(buffer);
-  return buffer;
 }
 
 export function createTrackedUrl(blob: Blob): string {
@@ -35,19 +29,17 @@ export function revoke(url: string): void {
   urls.delete(url);
 }
 
-export function liveHandles(): { urls: number; blobs: number; buffers: number; bytes: number } {
+export function liveHandles(): { urls: number; blobs: number; bytes: number } {
   let bytes = 0;
   blobs.forEach((b) => (bytes += b.size));
-  buffers.forEach((b) => (bytes += b.byteLength));
-  return { urls: urls.size, blobs: blobs.size, buffers: buffers.size, bytes };
+  return { urls: urls.size, blobs: blobs.size, bytes };
 }
 
 /** Detach every handle we own. Returns the number of handles released. */
 export function wipeHandles(): number {
-  const released = urls.size + blobs.size + buffers.size;
+  const released = urls.size + blobs.size;
   for (const url of Array.from(urls)) revoke(url);
   blobs.clear();
-  buffers.clear();
   try {
     // Best-effort hint to the JS engine that a large amount of memory is free.
     (window as any).gc?.();

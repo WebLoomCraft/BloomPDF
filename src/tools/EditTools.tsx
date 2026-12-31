@@ -16,7 +16,8 @@ import {
 import { useSession } from "../state/session";
 import { TOOL_BY_ID } from "./registry";
 import { ActionBar, OptionGroup, ToolLayout } from "../components/ToolLayout";
-import { Badge, EmptyState, Notice, Progress, Select, Stat } from "../components/primitives";
+import { ProgressCard, SourcePicker, usePdfSource } from "./shared";
+import { Badge, EmptyState, Notice, Stat } from "../components/primitives";
 import { PageCanvas, type PageMetrics } from "../components/PageCanvas";
 import { burnAnnotations, redactDocument, type Annotation, type Rect } from "../lib/pdfTools";
 import { publish } from "../lib/publisher";
@@ -49,10 +50,8 @@ const DEFAULTS: Record<Exclude<EditorTool, "select">, { w: number; h: number }> 
 // ─────────────────────────────────────────────────────────── Annotate ────────
 
 export function AnnotateTool() {
-  const { files, setProgress, progress, log } = useSession();
-  const pdfs = files.filter((f) => f.kind === "pdf");
-  const [sourceId, setSourceId] = useState("");
-  const source = pdfs.find((f) => f.id === sourceId) ?? pdfs[0];
+  const { setProgress, log } = useSession();
+  const { pdfs, source, setSourceId } = usePdfSource();
 
   const [pageIndex, setPageIndex] = useState(0);
   const [tool, setTool] = useState<EditorTool>("text");
@@ -366,19 +365,11 @@ export function AnnotateTool() {
       }
       aside={
         <div className="space-y-3">
-          {progress ? (
-            <div className="card p-4">
-              <Progress pct={progress.pct} message={progress.message} />
-            </div>
-          ) : null}
+          <ProgressCard />
           {error ? <Notice tone="error">{error}</Notice> : null}
 
           <OptionGroup title="Source">
-            <Select
-              value={source?.id ?? ""}
-              onChange={setSourceId}
-              options={pdfs.map((f) => ({ value: f.id, label: `${f.name} · ${f.pageCount}p` }))}
-            />
+            <SourcePicker pdfs={pdfs} source={source} onChange={setSourceId} />
           </OptionGroup>
 
           <OptionGroup title="Mark colour">
@@ -615,10 +606,8 @@ interface RedactBox extends Rect {
 }
 
 export function RedactTool() {
-  const { files, setProgress, progress, log } = useSession();
-  const pdfs = files.filter((f) => f.kind === "pdf");
-  const [sourceId, setSourceId] = useState("");
-  const source = pdfs.find((f) => f.id === sourceId) ?? pdfs[0];
+  const { setProgress, log } = useSession();
+  const { pdfs, source, setSourceId } = usePdfSource();
 
   const [pageIndex, setPageIndex] = useState(0);
   const [boxes, setBoxes] = useState<Record<number, RedactBox[]>>({});
@@ -891,11 +880,7 @@ export function RedactTool() {
       }
       aside={
         <div className="space-y-3">
-          {progress ? (
-            <div className="card p-4">
-              <Progress pct={progress.pct} message={progress.message} />
-            </div>
-          ) : null}
+          <ProgressCard />
           {error ? <Notice tone="error">{error}</Notice> : null}
 
           <Notice tone="warn" title="Destructive by design">
@@ -905,11 +890,7 @@ export function RedactTool() {
           </Notice>
 
           <OptionGroup title="Source">
-            <Select
-              value={source?.id ?? ""}
-              onChange={setSourceId}
-              options={pdfs.map((f) => ({ value: f.id, label: `${f.name} · ${f.pageCount}p` }))}
-            />
+            <SourcePicker pdfs={pdfs} source={source} onChange={setSourceId} />
             <button className="btn-ghost w-full text-xs" onClick={() => void scanPhi()} disabled={!source || scanning}>
               <Search className="h-3.5 w-3.5" /> Auto-detect PHI in text layer
             </button>
@@ -985,7 +966,7 @@ export function RedactTool() {
               <h3 className="text-base font-bold text-abyss-900">Burn {totalBoxes} redaction(s)?</h3>
               <p className="mt-2 text-[13px] leading-relaxed text-slate-600">
                 {Object.values(boxes).filter((l) => l.length).length} page(s) will be rasterised and rebuilt. This
-                cannot be undone inside ClearPacket — keep your source file if you may need the original.
+                cannot be undone inside Bloom PDF — keep your source file if you may need the original.
               </p>
               <div className="mt-4 flex gap-2">
                 <button className="btn-ghost flex-1" onClick={() => setConfirming(false)}>

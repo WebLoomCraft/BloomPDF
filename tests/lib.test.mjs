@@ -2,38 +2,15 @@
 // Run: npm test
 import test, { before } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { build } from "esbuild";
 import JSZip from "jszip";
+import { importTs, root } from "./bundle.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = path.join(root, "node_modules/.cache/clearpacket-tests");
 let lib;
 
 before(async () => {
-  fs.mkdirSync(outDir, { recursive: true });
-  const entry = path.join(outDir, "lib-entry.ts");
-  fs.writeFileSync(
-    entry,
-    [
-      `export * from ${JSON.stringify(path.join(root, "src/lib/phiScan.ts"))};`,
-      `export * from ${JSON.stringify(path.join(root, "src/lib/format.ts"))};`,
-      `export * from ${JSON.stringify(path.join(root, "src/lib/office.ts"))};`,
-    ].join("\n"),
-  );
-  const outfile = path.join(outDir, "lib.mjs");
-  await build({
-    entryPoints: [entry],
-    outfile,
-    bundle: true,
-    format: "esm",
-    platform: "node",
-    packages: "external",
-    logLevel: "silent",
-  });
-  lib = await import(pathToFileURL(outfile).href + "?t=" + Date.now());
+  const reexport = (f) => `export * from ${JSON.stringify(path.join(root, f))};`;
+  lib = await importTs("lib", { source: ["src/lib/phiScan.ts", "src/lib/format.ts", "src/lib/office.ts"].map(reexport).join("\n") });
 });
 
 const phones = (text) => lib.scanForPhi([text]).filter((h) => h.kind === "Phone").map((h) => h.value);

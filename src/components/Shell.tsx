@@ -15,7 +15,7 @@ import { useSession } from "../state/session";
 import { ledger, subscribePrivacy, type Violation } from "../lib/privacy";
 import { formatBytes } from "../lib/format";
 import { Modal, Notice } from "./primitives";
-import { FileList, ModeSwitch } from "./Files";
+import { FileList, ModeSwitch, formatClock } from "./Files";
 import { cn } from "../utils/cn";
 
 export function TopBar({
@@ -45,9 +45,7 @@ export function TopBar({
     };
   }, []);
 
-  const mins = Math.floor(idleRemaining / 60);
-  const secs = idleRemaining % 60;
-  const urgent = dirty && mins < 2;
+  const urgent = dirty && idleRemaining < 120;
 
   return (
     <header className="sticky top-0 z-30 border-b border-abyss-900/10 bg-white/85 backdrop-blur-md">
@@ -57,7 +55,7 @@ export function TopBar({
             <ShieldCheck className="h-5 w-5" />
           </span>
           <span className="leading-tight">
-            <span className="block text-[15px] font-extrabold tracking-tight text-abyss-900">ClearPacket</span>
+            <span className="block text-[15px] font-extrabold tracking-tight text-abyss-900">Bloom PDF</span>
             <span className="block text-[10px] font-semibold tracking-widest text-slate-400 uppercase">
               Client-side PDF toolkit
             </span>
@@ -135,7 +133,7 @@ export function TopBar({
               title="Inactivity auto-purge countdown"
             >
               <Timer className={cn("h-3.5 w-3.5", urgent && "animate-pulse")} />
-              {String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}
+              {formatClock(idleRemaining)}
             </span>
             <select
               className="rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[11px] font-bold text-slate-600"
@@ -291,7 +289,7 @@ export function PrivacyLedger({ open, onClose }: { open: boolean; onClose: () =>
           {[
             { label: "Resident in RAM", value: formatBytes(residentBytes) },
             { label: "Blob URLs live", value: `${memHandles.urls}` },
-            { label: "Buffers tracked", value: `${memHandles.buffers}` },
+            { label: "Download blobs held", value: `${memHandles.blobs}` },
           ].map((s) => (
             <div key={s.label} className="rounded-xl border border-slate-200 px-3 py-2">
               <div className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">{s.label}</div>
@@ -359,7 +357,7 @@ export function PrivacyLedger({ open, onClose }: { open: boolean; onClose: () =>
             </ul>
           ) : (
             <p className="text-[12px] text-slate-500">
-              Nothing has been attempted, so there is nothing to show. ClearPacket never phones home — not
+              Nothing has been attempted, so there is nothing to show. Bloom PDF never phones home — not
               once, not even a version check.
             </p>
           )}
@@ -375,7 +373,7 @@ export function PrivacyLedger({ open, onClose }: { open: boolean; onClose: () =>
         </div>
 
         <p className="text-[11px] leading-relaxed text-slate-400">
-          ClearPacket is not “HIPAA certified” — no web application is. Zero-server architecture removes
+          Bloom PDF is not “HIPAA certified” — no web application is. Zero-server architecture removes
           server-side PHI storage, but your agency remains responsible for endpoint safeguards, device
           encryption, trusted browsers without data-scraping extensions, and deleting downloaded files after
           submission.
@@ -390,7 +388,7 @@ export function Footer() {
     <footer className="mt-10 border-t border-slate-200 bg-white/60">
       <div className="mx-auto flex max-w-[1500px] flex-col gap-2 px-4 py-6 text-[11px] leading-relaxed text-slate-500 lg:flex-row lg:items-center lg:justify-between lg:px-6">
         <p>
-          <strong className="text-abyss-800">ClearPacket</strong> · MIT licensed · static build, self-host
+          <strong className="text-abyss-800">Bloom PDF</strong> · MIT licensed · static build, self-host
           with the included Dockerfile (Node server or static nginx). pdf.js (Apache-2.0), pdf-lib (MIT), Tailwind (MIT), Lucide
           (ISC) — every asset bundled locally, zero runtime CDN calls.
         </p>

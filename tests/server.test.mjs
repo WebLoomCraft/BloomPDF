@@ -45,7 +45,7 @@ test("upload → encrypted at rest → versions → downloads → delete", async
   const t = await boot();
   try {
     const health = await (await t.call("/api/health")).json();
-    assert.equal(health.service, "clearpacket");
+    assert.equal(health.service, "bloompdf");
     assert.equal(health.maxBytes, 1 * MB);
 
     const token = await t.session();

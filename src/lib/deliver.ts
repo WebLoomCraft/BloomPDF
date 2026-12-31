@@ -1,4 +1,4 @@
-import { formatBytes, nowStamp, safeName } from "./format";
+import { safeName } from "./format";
 import { createTrackedUrl, revoke, trackBlob } from "./blobRegistry";
 
 function toBlob(data: Uint8Array | Blob, mime: string): Blob {
@@ -86,12 +86,4 @@ export function deliverZip(
     deliver(name, out, "application/zip");
     return out.size;
   })();
-}
-
-export function stampedName(original: string, suffix: string): string {
-  return `${safeName(original)}.${suffix}.${nowStamp()}`;
-}
-
-export function sizeLabel(n: number): string {
-  return formatBytes(n);
 }

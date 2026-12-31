@@ -4,7 +4,7 @@ import { Home, Workspace } from "./views";
 import { HistoryPage } from "./views/History";
 import { PrivacyLedger, TopBar } from "./components/Shell";
 import { Modal, Notice } from "./components/primitives";
-import { isNavTarget } from "./components/Files";
+import { NAV_EVENT, isNavTarget } from "./components/Files";
 import { installPrivacyKernel } from "./lib/privacy";
 import { ensurePdfWorker } from "./lib/pdfjs";
 import type { ToolId } from "./tools/registry";
@@ -26,8 +26,8 @@ function Shell() {
       setView(to);
       window.scrollTo({ top: 0 });
     };
-    window.addEventListener("cp:nav", onNav);
-    return () => window.removeEventListener("cp:nav", onNav);
+    window.addEventListener(NAV_EVENT, onNav);
+    return () => window.removeEventListener(NAV_EVENT, onNav);
   }, []);
 
   const doWipe = () => {

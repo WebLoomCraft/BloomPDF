@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Cloud, Download, Eye, HardDrive, History as HistoryIcon, RotateCcw, Timer, Trash2 } from "lucide-react";
+import { Cloud, Download, Eye, HardDrive, History as HistoryIcon, RotateCcw, Timer, Trash2 } from "lucide-react";
 import { useSession, type DocEvent, type SessionFile, type Version } from "../state/session";
-import { Badge, EmptyState, Modal, Notice, Spinner } from "../components/primitives";
+import { BackButton, Badge, EmptyState, Modal, Notice, Spinner } from "../components/primitives";
 import { PageCanvas } from "../components/PageCanvas";
 import { Footer } from "../components/Shell";
-import { formatClock, useNow } from "../components/Files";
+import { formatClock, useServerQuota } from "../components/Files";
 import { releaseDoc } from "../lib/pdfjs";
 import { CHANGELOG } from "../lib/changelog";
 import { formatBytes, percentDelta } from "../lib/format";
@@ -34,12 +34,7 @@ export function HistoryPage({ onBack }: { onBack: () => void }) {
   return (
     <>
       <main className="mx-auto max-w-[1500px] px-4 py-5 lg:px-6">
-        <button
-          onClick={onBack}
-          className="mb-3 inline-flex items-center gap-1.5 text-xs font-bold text-abyss-700 hover:text-abyss-900"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> All tools
-        </button>
+        <BackButton onClick={onBack} />
 
         <header className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-abyss-800 text-teal-100">
@@ -293,10 +288,8 @@ function PreviewModal({ file, n, onClose }: { file: SessionFile; n: number; onCl
 
 function WorkspaceCard() {
   const { mode, server, files, touchServer } = useSession();
-  const now = useNow();
+  const { remaining, pct } = useServerQuota();
   const [busy, setBusy] = useState(false);
-  const remaining = server.expiresAtLocal ? Math.max(0, Math.round((server.expiresAtLocal - now) / 1000)) : null;
-  const pct = Math.min(100, (server.usedBytes / Math.max(1, server.maxBytes)) * 100);
   const idleMin = Math.round(server.idleMs / 60000);
 
   if (mode !== "server") {

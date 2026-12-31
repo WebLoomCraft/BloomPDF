@@ -4,33 +4,17 @@
 // Run: npm test
 import test, { before } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { build } from "esbuild";
 import { PDFDocument, StandardFonts, degrees } from "@cantoo/pdf-lib";
+import { importTs, root } from "./bundle.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = path.join(root, "node_modules/.cache/clearpacket-tests");
 let tl;
 let pdfjs;
 
 before(async () => {
-  fs.mkdirSync(outDir, { recursive: true });
-  const stub = path.join(outDir, "pdfjs-layout-stub.mjs");
-  fs.writeFileSync(stub, 'export const getPdfDoc = () => { throw new Error("not used in tests"); };\n');
-  const outfile = path.join(outDir, "textLayout.mjs");
-  await build({
-    entryPoints: [path.join(root, "src/lib/textLayout.ts")],
-    outfile,
-    bundle: true,
-    format: "esm",
-    platform: "node",
-    packages: "external",
-    logLevel: "silent",
-    plugins: [{ name: "stub-pdfjs", setup: (b) => b.onResolve({ filter: /^\.\/pdfjs$/ }, () => ({ path: stub })) }],
+  tl = await importTs("textLayout", "src/lib/textLayout.ts", {
+    "./pdfjs": 'export const getPdfDoc = () => { throw new Error("not used in tests"); };\n',
   });
-  tl = await import(pathToFileURL(outfile).href + "?t=" + Date.now());
   pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
 });
 
