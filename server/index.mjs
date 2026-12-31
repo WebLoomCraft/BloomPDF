@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ClearPacket temporary-workspace server.
+ * Bloom PDF temporary-workspace server.
  *
  * Zero npm dependencies — only Node built-ins. It does two things:
  *   1. Serves the compiled static app from ./dist.
@@ -38,7 +38,7 @@ export function loadConfig(overrides = {}) {
     maxWorkspaces: Number(e.CP_MAX_WORKSPACES ?? 100),
     maxFilesPerWorkspace: Number(e.CP_MAX_FILES ?? 200),
     maxVersionsPerFile: Number(e.CP_MAX_VERSIONS ?? 500),
-    dataDir: e.CP_DATA_DIR ?? path.join(os.tmpdir(), "clearpacket-data"),
+    dataDir: e.CP_DATA_DIR ?? path.join(os.tmpdir(), "bloompdf-data"),
     distDir: e.CP_DIST_DIR ?? path.resolve(here, "../dist"),
     ...overrides,
   };
@@ -296,7 +296,7 @@ export async function startServer(overrides = {}) {
     const m = req.method;
 
     if (p === "/api/health" && m === "GET") {
-      return send(res, 200, { ok: true, service: "clearpacket", maxBytes: cfg.maxBytes, idleMs: cfg.idleMs });
+      return send(res, 200, { ok: true, service: "bloompdf", maxBytes: cfg.maxBytes, idleMs: cfg.idleMs });
     }
 
     if (p === "/api/session") {
@@ -449,7 +449,7 @@ export async function startServer(overrides = {}) {
     }
     if (!st) {
       res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" });
-      return res.end("ClearPacket build not found. Run `npm run build` before starting the server.");
+      return res.end("Bloom PDF build not found. Run `npm run build` before starting the server.");
     }
     const ext = path.extname(file).toLowerCase();
     const shell = ext === ".html" || path.basename(file) === "sw.js";
@@ -496,7 +496,7 @@ export async function startServer(overrides = {}) {
     } catch (err) {
       if (res.headersSent) return res.destroy();
       if (err instanceof HttpError) return send(res, err.status, { error: err.message });
-      console.error("[clearpacket] internal error:", err?.code ?? err?.message ?? "unknown");
+      console.error("[bloompdf] internal error:", err?.code ?? err?.message ?? "unknown");
       return send(res, 500, { error: "Internal error." });
     }
   });
@@ -530,7 +530,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const app = await startServer();
   const c = app.config;
   console.log(
-    `[clearpacket] listening on http://${c.host}:${app.port} · cap ${Math.round(c.maxBytes / MB)} MB · idle delete ${Math.round(c.idleMs / 60000)} min · data dir ${c.dataDir}`,
+    `[bloompdf] listening on http://${c.host}:${app.port} · cap ${Math.round(c.maxBytes / MB)} MB · idle delete ${Math.round(c.idleMs / 60000)} min · data dir ${c.dataDir}`,
   );
   const shutdown = async () => {
     await app.close();

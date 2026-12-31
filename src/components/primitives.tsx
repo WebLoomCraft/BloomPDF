@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Check, Info, Loader2, TriangleAlert, X } from "lucide-react";
+import { ArrowLeft, Check, Info, Loader2, TriangleAlert, X } from "lucide-react";
 import { cn } from "../utils/cn";
 
 export function Badge({
@@ -61,26 +61,6 @@ export function Progress({ pct, message }: { pct: number; message?: string }) {
           style={{ width: `${Math.max(2, Math.min(100, pct))}%` }}
         />
       </div>
-    </div>
-  );
-}
-
-export function Field({
-  label,
-  hint,
-  children,
-  inline,
-}: {
-  label: string;
-  hint?: string;
-  children: ReactNode;
-  inline?: boolean;
-}) {
-  return (
-    <div className={cn(inline && "flex items-center justify-between gap-3")}>
-      <label className={cn("field-label", inline && "mb-0 shrink-0")}>{label}</label>
-      <div className={inline ? "w-auto shrink-0" : undefined}>{children}</div>
-      {hint && !inline ? <p className="mt-1 text-[11px] leading-snug text-slate-400">{hint}</p> : null}
     </div>
   );
 }
@@ -229,6 +209,18 @@ export function EmptyState({
       <div className="text-base font-bold text-slate-700">{title}</div>
       <p className="max-w-sm text-[13px] leading-relaxed text-slate-500">{children}</p>
     </div>
+  );
+}
+
+/** "← All tools" link at the top of a sub-page. */
+export function BackButton({ onClick, label = "All tools" }: { onClick: () => void; label?: string }) {
+  return (
+    <button
+      onClick={onClick}
+      className="mb-3 inline-flex items-center gap-1.5 text-xs font-bold text-abyss-700 hover:text-abyss-900"
+    >
+      <ArrowLeft className="h-3.5 w-3.5" /> {label}
+    </button>
   );
 }
 

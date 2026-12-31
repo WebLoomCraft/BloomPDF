@@ -1,4 +1,4 @@
-# ClearPacket — PDF toolkit for medical billing
+# Bloom PDF — PDF toolkit for medical billing
 
 Open-source (MIT) PDF editor for billing agencies handling PHI. All PDF processing — merge, split, organize,
 compress, convert, stamp, annotate, **true** redaction, form flattening, metadata scrubbing, AES encryption,
@@ -49,7 +49,7 @@ browser-RAM mode.
 ```bash
 docker compose up --build     # read-only root FS, /data on tmpfs (encrypted bytes never touch disk)
 # or static-only, local mode:
-docker build -f Dockerfile.static -t clearpacket-static .
+docker build -f Dockerfile.static -t bloompdf-static .
 ```
 
 ### Configuration (environment variables)
@@ -61,7 +61,7 @@ docker build -f Dockerfile.static -t clearpacket-static .
 | `CP_IDLE_MS` | `1800000` (30 min) | Inactivity before the whole workspace is deleted |
 | `CP_SWEEP_MS` | `15000` | How often the expiry sweeper runs |
 | `CP_MAX_WORKSPACES` | `100` | Concurrent workspaces |
-| `CP_DATA_DIR` | `$TMPDIR/clearpacket-data` | Scratch directory (emptied at boot). Use a tmpfs. |
+| `CP_DATA_DIR` | `$TMPDIR/bloompdf-data` | Scratch directory (emptied at boot). Use a tmpfs. |
 | `CP_DIST_DIR` | `./dist` | Compiled app to serve |
 
 Put TLS in front of the server (reverse proxy / load balancer) — uploads must never cross a network unencrypted.
@@ -109,7 +109,7 @@ Dockerfile · Dockerfile.static · docker-compose.yml · deploy/nginx.conf · pu
   need a desktop browser with plenty of RAM.
 * Redaction converts a page to an image when it shares content with a redacted page and cannot be proven independent.
   Organize, Split and Merge cannot do that, so in that rare case a kept page keeps the resources it shares with removed pages.
-* Password-protected PDFs must be unlocked before upload; ClearPacket encrypts on export but does not decrypt inputs.
+* Password-protected PDFs must be unlocked before upload; Bloom PDF encrypts on export but does not decrypt inputs.
 * OCR (Tesseract.js) is not bundled; the Text & PHI Scan tool only reads existing text layers.
 
 License: MIT

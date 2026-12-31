@@ -1,5 +1,5 @@
 /*
-  ClearPacket — static host security headers (Netlify / Cloudflare Pages style).
+  Bloom PDF — static host security headers (Netlify / Cloudflare Pages style).
   These headers are read directly from /_headers at deploy time by the host and
   applied to every matching path. Keep them identical to deploy/nginx.conf.
 
@@ -20,4 +20,4 @@
   Permissions-Policy: geolocation=(), camera=(), microphone=(), usb=(), serial=(), payment=(), bluetooth=(), interest-cohort=()
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
   Cache-Control: no-store, must-revalidate
-  X-ClearPacket-Storage: none
+  X-BloomPDF-Storage: none

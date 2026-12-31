@@ -1,12 +1,12 @@
 /*
- * ClearPacket offline service worker.
+ * Bloom PDF offline service worker.
  *
  * The application is compiled to a single static HTML document with every
  * dependency (React, pdf.js, pdf-lib, icons, workers, WASM) inlined. This worker
  * therefore only has to cache the shell. It contains no telemetry, no analytics
  * and never talks to a third-party origin.
  */
-const CACHE = "clearpacket-shell-v1";
+const CACHE = "bloompdf-shell-v1";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {

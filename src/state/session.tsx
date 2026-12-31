@@ -97,7 +97,7 @@ interface SessionValue {
   idleLocked: boolean;
   idleRemaining: number;
   purgedBy: string | null;
-  memHandles: { urls: number; blobs: number; buffers: number; bytes: number };
+  memHandles: { urls: number; blobs: number; bytes: number };
   residentBytes: number;
   mode: Mode;
   setMode: (m: Mode) => void;
@@ -558,21 +558,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => registerPublisher(null);
   }, [commit]);
 
-  const getVersionBytes = useCallback(async (fileId: string, n: number): Promise<Uint8Array> => {
+  /** Look up a file and one of its versions in the live state, or throw. */
+  const findVersion = useCallback((fileId: string, n: number): { f: SessionFile; v: Version } => {
     const f = filesRef.current.find((x) => x.id === fileId);
     const v = f?.versions.find((x) => x.n === n);
     if (!f || !v) throw new Error("Version not found.");
+    return { f, v };
+  }, []);
+
+  const getVersionBytes = useCallback(async (fileId: string, n: number): Promise<Uint8Array> => {
+    const { f, v } = findVersion(fileId, n);
     if (n === f.currentN) return f.bytes;
     if (v.bytes) return v.bytes;
     if (v.remote && f.serverId) return api.fetchVersion(f.serverId, n);
     throw new Error("This version is no longer available.");
-  }, []);
+  }, [findVersion]);
 
   const downloadVersion = useCallback(
     async (fileId: string, n: number) => {
-      const f = filesRef.current.find((x) => x.id === fileId);
-      const v = f?.versions.find((x) => x.n === n);
-      if (!f || !v) throw new Error("Version not found.");
+      const { f, v } = findVersion(fileId, n);
       const mime = n === 1 ? f.mime : "application/pdf";
       const name = versionFileName(f, v);
       const local = n === f.currentN ? f.bytes : v.bytes;
@@ -584,7 +588,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       lastActivity.current = Date.now();
       if (api.hasSession()) void api.touch().then(syncMeta).catch(() => {});
     },
-    [log, pushEvent, syncMeta],
+    [findVersion, log, pushEvent, syncMeta],
   );
 
   const downloadCurrent = useCallback(
@@ -598,9 +602,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const restoreVersion = useCallback(
     async (fileId: string, n: number) => {
-      const f = filesRef.current.find((x) => x.id === fileId);
-      const v = f?.versions.find((x) => x.n === n);
-      if (!f || !v) throw new Error("Version not found.");
+      const { v } = findVersion(fileId, n);
       if (!v.applied) throw new Error("Only versions of the working document can be restored.");
       const bytes = await getVersionBytes(fileId, n);
       await commit({
@@ -612,21 +614,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         download: false,
       });
     },
-    [commit, getVersionBytes],
+    [commit, findVersion, getVersionBytes],
   );
 
   const deleteVersion = useCallback(
     async (fileId: string, n: number) => {
-      const f = filesRef.current.find((x) => x.id === fileId);
-      const v = f?.versions.find((x) => x.n === n);
-      if (!f || !v) throw new Error("Version not found.");
+      const { f, v } = findVersion(fileId, n);
       if (n === f.currentN) throw new Error("The current version cannot be deleted.");
       if (v.remote && f.serverId) syncMeta(await api.deleteVersion(f.serverId, n));
       mutate((prev) => prev.map((x) => (x.id === fileId ? { ...x, versions: x.versions.filter((y) => y.n !== n) } : x)));
       pushEvent({ fileId, fileName: f.name, tool: "delete", label: `Deleted v${n} (${v.label})`, versionN: n });
       log(`Deleted v${n} of ${f.name}; its bytes were released.`, "info");
     },
-    [log, mutate, pushEvent, syncMeta],
+    [findVersion, log, mutate, pushEvent, syncMeta],
   );
 
   const touchServer = useCallback(async () => {

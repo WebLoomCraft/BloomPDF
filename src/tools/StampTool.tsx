@@ -3,16 +3,15 @@ import { Download, Stamp } from "lucide-react";
 import { useSession } from "../state/session";
 import { TOOL_BY_ID } from "./registry";
 import { ActionBar, OptionGroup, ToolLayout } from "../components/ToolLayout";
-import { EmptyState, Notice, Progress, Range, Select, Stat, Switch } from "../components/primitives";
+import { ProgressCard, SourcePicker, usePdfSource } from "./shared";
+import { EmptyState, Notice, Range, Select, Stat, Switch } from "../components/primitives";
 import { pageLabel, stampDocument } from "../lib/pdfTools";
 import { publish } from "../lib/publisher";
 import { formatBytes } from "../lib/format";
 
 export function StampTool() {
-  const { files, setProgress, progress, log } = useSession();
-  const pdfs = files.filter((f) => f.kind === "pdf");
-  const [sourceId, setSourceId] = useState("");
-  const source = pdfs.find((f) => f.id === sourceId) ?? pdfs[0];
+  const { setProgress, log } = useSession();
+  const { pdfs, source, setSourceId } = usePdfSource();
 
   const [wmText, setWmText] = useState("CONFIDENTIAL");
   const [wmOn, setWmOn] = useState(true);
@@ -29,7 +28,7 @@ export function StampTool() {
   const [pnSize, setPnSize] = useState(9);
 
   const [headerOn, setHeaderOn] = useState(false);
-  const [headerText, setHeaderText] = useState("CLEARPACKET · INTERNAL WORKING COPY");
+  const [headerText, setHeaderText] = useState("BLOOM PDF · INTERNAL WORKING COPY");
   const [footerOn, setFooterOn] = useState(false);
   const [footerText, setFooterText] = useState("Processed locally — never transmitted");
 
@@ -173,17 +172,9 @@ export function StampTool() {
       }
       aside={
         <div className="space-y-3">
-          {progress ? (
-            <div className="card p-4">
-              <Progress pct={progress.pct} message={progress.message} />
-            </div>
-          ) : null}
+          <ProgressCard />
           <OptionGroup title="Source">
-            <Select
-              value={source?.id ?? ""}
-              onChange={setSourceId}
-              options={pdfs.map((f) => ({ value: f.id, label: `${f.name} · ${f.pageCount}p` }))}
-            />
+            <SourcePicker pdfs={pdfs} source={source} onChange={setSourceId} />
           </OptionGroup>
 
           <OptionGroup title="Watermark">

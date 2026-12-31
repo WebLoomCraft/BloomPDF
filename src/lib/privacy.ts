@@ -1,5 +1,5 @@
 /**
- * ClearPacket privacy kernel.
+ * Bloom PDF privacy kernel.
  *
  * Installed once, before React mounts. It does three things:
  *   1. Blocks and records every outbound network attempt that is not same-origin.
@@ -100,8 +100,8 @@ function socketAsHttp(rawUrl: string | URL): string {
 }
 
 const BLOCKED_MESSAGE =
-  "[ClearPacket] Outbound network request blocked. This application runs entirely in browser RAM " +
-  "and never transmits document content. Set window.__clearpacket.bypass() (session-only, in-memory) " +
+  "[Bloom PDF] Outbound network request blocked. This application runs entirely in browser RAM " +
+  "and never transmits document content. Set window.__bloompdf.bypass() (session-only, in-memory) " +
   "to lift the guard for debugging.";
 
 let bypassed = false;
@@ -111,7 +111,7 @@ function enableBypass() {
 }
 
 export function installPrivacyKernel(): void {
-  if ((window as any).__clearpacket) return;
+  if ((window as any).__bloompdf) return;
 
   // ─── 1. fetch ───────────────────────────────────────────────────────────────
   const nativeFetch = window.fetch.bind(window);
@@ -189,7 +189,7 @@ export function installPrivacyKernel(): void {
     store.setItem = (key: string, value: string) => {
       record(kind, `setItem("${key}") · ${value.length} bytes`, true);
       throw new DOMException(
-        "[ClearPacket] Browser persistence is disabled. Document bytes and filenames are never written to storage.",
+        "[Bloom PDF] Browser persistence is disabled. Document bytes and filenames are never written to storage.",
         "SecurityError",
       );
     };
@@ -211,7 +211,7 @@ export function installPrivacyKernel(): void {
     if (window.indexedDB) {
       window.indexedDB.open = ((name: string, _version?: number) => {
         record("indexeddb", `open("${name}")`, true);
-        throw new DOMException("[ClearPacket] IndexedDB writes are disabled.", "SecurityError");
+        throw new DOMException("[Bloom PDF] IndexedDB writes are disabled.", "SecurityError");
       }) as typeof window.indexedDB.open;
     }
   } catch {
@@ -278,7 +278,7 @@ export function installPrivacyKernel(): void {
     /* noop */
   }
 
-  (window as any).__clearpacket = {
+  (window as any).__bloompdf = {
     privacy: ledger,
     bypass: enableBypass,
   };

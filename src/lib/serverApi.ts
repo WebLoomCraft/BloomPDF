@@ -77,7 +77,7 @@ export async function health(): Promise<Health | null> {
     const res = await fetch("/api/health", { cache: "no-store" });
     if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) return null;
     const body = (await res.json()) as Health;
-    return body?.service === "clearpacket" ? body : null;
+    return body?.service === "bloompdf" ? body : null;
   } catch {
     return null;
   }

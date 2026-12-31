@@ -1,8 +1,7 @@
-import { ArrowLeft, Building2, Cpu, Lock, MemoryStick, ShieldCheck, Trash2 } from "lucide-react";
-import type { ToolId } from "../tools/registry";
-import { GROUP_LABEL, TOOLS, TOOL_BY_ID, type ToolDef } from "../tools/registry";
+import { Building2, Cpu, Lock, MemoryStick, ShieldCheck, Trash2 } from "lucide-react";
+import { GROUP_LABEL, TOOLS, TOOL_BY_ID, type ToolDef, type ToolId } from "../tools/registry";
 import { Dropzone, Footer } from "../components/Shell";
-import { Badge, Notice } from "../components/primitives";
+import { BackButton, Badge, Notice } from "../components/primitives";
 import { MergeTool, OrganizeTool, SplitTool } from "../tools/PageTools";
 import { CompressTool, ConvertTool } from "../tools/FileTools";
 import { AnnotateTool, RedactTool } from "../tools/EditTools";
@@ -173,7 +172,7 @@ export function Home({ onOpenTool }: { onOpenTool: (id: ToolId) => void }) {
         </section>
 
         <Notice tone="info" title="HIPAA compliance note">
-          No web application is officially “HIPAA certified”. In local mode ClearPacket&rsquo;s client-side
+          No web application is officially “HIPAA certified”. In local mode Bloom PDF&rsquo;s client-side
           architecture <strong>keeps PHI off every server</strong>; the optional temporary workspace stores files
           encrypted (AES-256-GCM, in-memory key) and deletes them after 30 minutes of inactivity. Either way,
           trusted billing agencies remain
@@ -197,12 +196,7 @@ export function Workspace({ toolId, onBack }: { toolId: ToolId; onBack: () => vo
   return (
     <>
       <main className="mx-auto max-w-[1500px] px-4 py-5 lg:px-6">
-        <button
-          onClick={onBack}
-          className="mb-3 inline-flex items-center gap-1.5 text-xs font-bold text-abyss-700 hover:text-abyss-900"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> All tools
-        </button>
+        <BackButton onClick={onBack} />
 
         {needsPdf && !files.length ? (
           <div className="space-y-4">

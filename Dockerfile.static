@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Static-only distribution (NO temporary workspace, local RAM mode only).
-#   docker build -f Dockerfile.static -t clearpacket-static .
+#   docker build -f Dockerfile.static -t bloompdf-static .
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

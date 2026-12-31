@@ -3,7 +3,8 @@ import { Download, Eraser, FileCheck2, KeyRound, ScanSearch, ShieldCheck, Shield
 import { useSession } from "../state/session";
 import { TOOL_BY_ID } from "./registry";
 import { ActionBar, OptionGroup, ToolLayout } from "../components/ToolLayout";
-import { Badge, EmptyState, Notice, Progress, Select, Stat, Switch } from "../components/primitives";
+import { ProgressCard, SourcePicker, usePdfSource } from "./shared";
+import { Badge, EmptyState, Notice, Select, Stat, Switch } from "../components/primitives";
 import {
   encryptPdf,
   flattenForms,
@@ -20,33 +21,11 @@ import { PHI_KIND_SUMMARY, scanForPhi, type PhiHit } from "../lib/phiScan";
 import { formatBytes } from "../lib/format";
 import { navigate } from "../components/Files";
 
-function useSource() {
-  const { files } = useSession();
-  const pdfs = files.filter((f) => f.kind === "pdf");
-  const [sourceId, setSourceId] = useState("");
-  const source = pdfs.find((f) => f.id === sourceId) ?? pdfs[0];
-  useEffect(() => {
-    if (!pdfs.some((f) => f.id === sourceId)) setSourceId(source?.id ?? "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pdfs.map((f) => f.id).join("|")]);
-  return { pdfs, source, sourceId, setSourceId };
-}
-
-function SourcePicker({ pdfs, source, onChange }: { pdfs: ReturnType<typeof useSource>["pdfs"]; source: ReturnType<typeof useSource>["source"]; onChange: (v: string) => void }) {
-  return (
-    <Select
-      value={source?.id ?? ""}
-      onChange={onChange}
-      options={pdfs.map((f) => ({ value: f.id, label: `${f.name} · ${f.pageCount}p · ${formatBytes(f.size)}` }))}
-    />
-  );
-}
-
 // ─────────────────────────────────────────────────────────── Flatten ────────
 
 export function FlattenTool() {
-  const { setProgress, progress, log } = useSession();
-  const { pdfs, source, setSourceId } = useSource();
+  const { setProgress, log } = useSession();
+  const { pdfs, source, setSourceId } = usePdfSource();
   const [fields, setFields] = useState<FormFieldInfo[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,11 +102,7 @@ export function FlattenTool() {
       }
       aside={
         <div className="space-y-3">
-          {progress ? (
-            <div className="card p-4">
-              <Progress pct={progress.pct} message={progress.message} />
-            </div>
-          ) : null}
+          <ProgressCard />
           <OptionGroup title="Source">
             <SourcePicker pdfs={pdfs} source={source} onChange={setSourceId} />
           </OptionGroup>
@@ -156,8 +131,8 @@ const DEFAULT_SCRUB: ScrubOptions = {
 };
 
 export function MetadataTool() {
-  const { setProgress, progress, log } = useSession();
-  const { pdfs, source, setSourceId } = useSource();
+  const { setProgress, log } = useSession();
+  const { pdfs, source, setSourceId } = usePdfSource();
   const [meta, setMeta] = useState<DocMetadata | null>(null);
   const [opts, setOpts] = useState<ScrubOptions>(DEFAULT_SCRUB);
   const [error, setError] = useState<string | null>(null);
@@ -267,15 +242,11 @@ export function MetadataTool() {
       }
       aside={
         <div className="space-y-3">
-          {progress ? (
-            <div className="card p-4">
-              <Progress pct={progress.pct} message={progress.message} />
-            </div>
-          ) : null}
+          <ProgressCard />
           <OptionGroup title="Source">
             <SourcePicker pdfs={pdfs} source={source} onChange={setSourceId} />
           </OptionGroup>
-          <OptionGroup title="Strip on export" desc="Every export from ClearPacket already writes a fresh document; these switches control how aggressively the source objects are removed too.">
+          <OptionGroup title="Strip on export" desc="Every export from Bloom PDF already writes a fresh document; these switches control how aggressively the source objects are removed too.">
             <Switch checked={opts.annotations} onChange={(v) => setOpts({ ...opts, annotations: v })} label="Remove annotations" hint="Comments, highlights, redlines and their hidden text payloads." />
             <Switch checked={opts.javascript} onChange={(v) => setOpts({ ...opts, javascript: v })} label="Remove name tree / JS" hint="Document-level JavaScript actions and named destinations." />
             <Switch checked={opts.embeddedFiles} onChange={(v) => setOpts({ ...opts, embeddedFiles: v })} label="Remove embedded files" hint="Attachments tucked inside the PDF container." />
@@ -297,8 +268,8 @@ export function MetadataTool() {
 type PermKey = "printing" | "modifying" | "copying" | "annotating" | "fillingForms" | "contentAccessibility" | "documentAssembly";
 
 export function ProtectTool() {
-  const { setProgress, progress, log } = useSession();
-  const { pdfs, source, setSourceId } = useSource();
+  const { setProgress, log } = useSession();
+  const { pdfs, source, setSourceId } = usePdfSource();
   const [password, setPassword] = useState("");
   const [ownerPassword, setOwnerPassword] = useState("");
   const [algorithm, setAlgorithm] = useState<"AES-256" | "AES-128">("AES-256");
@@ -407,11 +378,7 @@ export function ProtectTool() {
       }
       aside={
         <div className="space-y-3">
-          {progress ? (
-            <div className="card p-4">
-              <Progress pct={progress.pct} message={progress.message} />
-            </div>
-          ) : null}
+          <ProgressCard />
           <OptionGroup title="Source">
             <SourcePicker pdfs={pdfs} source={source} onChange={setSourceId} />
           </OptionGroup>
@@ -478,8 +445,8 @@ export function ProtectTool() {
 // ─────────────────────────────────────────────────────────── Search ─────────
 
 export function SearchTool() {
-  const { setProgress, progress, log } = useSession();
-  const { pdfs, source, setSourceId } = useSource();
+  const { setProgress, log } = useSession();
+  const { pdfs, source, setSourceId } = usePdfSource();
   const [pages, setPages] = useState<string[] | null>(null);
   const [hits, setHits] = useState<PhiHit[]>([]);
   const [query, setQuery] = useState("");
@@ -549,7 +516,7 @@ export function SearchTool() {
             </div>
             {!pages ? (
               <EmptyState icon={<ScanSearch className="h-6 w-6" />} title="Nothing scanned yet">
-                ClearPacket reads the text layer with pdf.js in a Web Worker and sweeps it locally for HIPAA
+                Bloom PDF reads the text layer with pdf.js in a Web Worker and sweeps it locally for HIPAA
                 identifiers. No text ever leaves this tab.
               </EmptyState>
             ) : (
@@ -643,11 +610,7 @@ export function SearchTool() {
       }
       aside={
         <div className="space-y-3">
-          {progress ? (
-            <div className="card p-4">
-              <Progress pct={progress.pct} message={progress.message} />
-            </div>
-          ) : null}
+          <ProgressCard />
           {error ? <Notice tone="error">{error}</Notice> : null}
           <OptionGroup title="Source">
             <SourcePicker pdfs={pdfs} source={source} onChange={setSourceId} />
@@ -679,7 +642,7 @@ export function SearchTool() {
           </OptionGroup>
           <OptionGroup title="Scanned pages?">
             <Notice tone="info" title="Local OCR">
-              Pages with no extractable text are scans. ClearPacket can run Tesseract.js <em>only</em> if your
+              Pages with no extractable text are scans. Bloom PDF can run Tesseract.js <em>only</em> if your
               administrator has placed the traineddata and WASM bundle beside the app bundle — nothing is ever
               fetched from a CDN. Without those local assets this module reports itself as unprovisioned rather
               than reaching out to the internet.

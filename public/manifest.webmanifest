@@ -1,6 +1,6 @@
 {
-  "name": "ClearPacket — Client-Side PDF Editor",
-  "short_name": "ClearPacket",
+  "name": "Bloom PDF — Client-Side PDF Editor",
+  "short_name": "Bloom PDF",
   "description": "Zero-storage, browser-only PDF toolkit for medical billing and HIPAA privacy workflows.",
   "start_url": "./",
   "scope": "./",

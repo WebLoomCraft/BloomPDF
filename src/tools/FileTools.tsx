@@ -3,7 +3,8 @@ import { Download, FileImage, FileText, Gauge, RefreshCcw } from "lucide-react";
 import { useSession } from "../state/session";
 import { TOOL_BY_ID } from "./registry";
 import { ActionBar, OptionGroup, ToolLayout } from "../components/ToolLayout";
-import { EmptyState, Notice, Progress, Range, Select, Stat, Switch } from "../components/primitives";
+import { ProgressCard, SourcePicker, usePdfSource } from "./shared";
+import { EmptyState, Notice, Range, Select, Stat, Switch } from "../components/primitives";
 import {
   COMPRESSION_PRESETS,
   compressPdf,
@@ -20,15 +21,13 @@ import { csvToBlocks, docxToBlocks, textToBlocks } from "../lib/office";
 // ─────────────────────────────────────────────────────────── Compress ────────
 
 export function CompressTool() {
-  const { files, setProgress, progress, log } = useSession();
-  const pdfs = files.filter((f) => f.kind === "pdf");
-  const [sourceId, setSourceId] = useState("");
+  const { setProgress, log } = useSession();
+  const { pdfs, source, setSourceId } = usePdfSource();
   const [presetId, setPresetId] = useState("balanced");
   const [greyscale, setGreyscale] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ before: number; after: number; method: string } | null>(null);
 
-  const source = pdfs.find((f) => f.id === sourceId) ?? pdfs[0];
   const preset = COMPRESSION_PRESETS.find((p) => p.id === presetId)!;
 
   const estimate = useMemo(() => {
@@ -116,7 +115,7 @@ export function CompressTool() {
               </div>
             ) : (
               <p className="text-[13px] text-slate-500">
-                Run a pass to see the byte-level readout. ClearPacket always keeps whichever result is
+                Run a pass to see the byte-level readout. Bloom PDF always keeps whichever result is
                 smaller — the lossless rewrite or the rasterised pass — and reports honestly if neither wins.
               </p>
             )}
@@ -140,19 +139,11 @@ export function CompressTool() {
       }
       aside={
         <div className="space-y-3">
-          {progress ? (
-            <div className="card p-4">
-              <Progress pct={progress.pct} message={progress.message} />
-            </div>
-          ) : null}
+          <ProgressCard />
           {error ? <Notice tone="warn" title="Heads up">{error}</Notice> : null}
 
           <OptionGroup title="Source document">
-            <Select
-              value={source?.id ?? ""}
-              onChange={setSourceId}
-              options={pdfs.map((f) => ({ value: f.id, label: `${f.name} · ${formatBytes(f.size)}` }))}
-            />
+            <SourcePicker pdfs={pdfs} source={source} onChange={setSourceId} />
           </OptionGroup>
 
           <OptionGroup title="Raster options" desc="Rasterisation rebuilds pages as images — text under the raster is replaced by pixels, so pair it with the redaction tool if PHI is present.">
@@ -186,7 +177,7 @@ export function CompressTool() {
 type ConvertMode = "pdfToImage" | "imageToPdf" | "docToPdf";
 
 export function ConvertTool() {
-  const { files, setProgress, progress, log } = useSession();
+  const { files, setProgress, log } = useSession();
   const pdfs = files.filter((f) => f.kind === "pdf");
   const images = files.filter((f) => f.kind === "image");
   const docs = files.filter((f) => ["docx", "csv", "text"].includes(f.kind));
@@ -335,11 +326,7 @@ export function ConvertTool() {
       }
       aside={
         <div className="space-y-3">
-          {progress ? (
-            <div className="card p-4">
-              <Progress pct={progress.pct} message={progress.message} />
-            </div>
-          ) : null}
+          <ProgressCard />
 
           <OptionGroup title="Source">
             {mode === "imageToPdf" ? (

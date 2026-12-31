@@ -4,37 +4,18 @@
 // Run: npm test   (= node --test tests/*.test.mjs — a bare directory argument fails on Node 22)
 import test, { before } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { build } from "esbuild";
 import { PDFDocument, PDFName, PDFRawStream, PDFString, StandardFonts, decodePDFRawStream, degrees } from "@cantoo/pdf-lib";
+import { importTs } from "./bundle.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = path.join(root, "node_modules/.cache/clearpacket-tests");
 const N = (s) => PDFName.of(s);
 const LOAD = { ignoreEncryption: true, updateMetadata: false };
 let engine;
 
 before(async () => {
-  fs.mkdirSync(outDir, { recursive: true });
-  const stub = path.join(outDir, "pdfjs-stub.mjs");
-  fs.writeFileSync(
-    stub,
-    'const no = () => { throw new Error("page rendering needs a browser"); };\nexport const renderPageToCanvas = no;\nexport const getPageSizes = no;\n',
-  );
-  const outfile = path.join(outDir, "pdfTools.mjs");
-  await build({
-    entryPoints: [path.join(root, "src/lib/pdfTools.ts")],
-    outfile,
-    bundle: true,
-    format: "esm",
-    platform: "node",
-    packages: "external",
-    logLevel: "silent",
-    plugins: [{ name: "stub-pdfjs", setup: (b) => b.onResolve({ filter: /^\.\/pdfjs$/ }, () => ({ path: stub })) }],
+  engine = await importTs("pdfTools", "src/lib/pdfTools.ts", {
+    "./pdfjs":
+      'const no = () => { throw new Error("page rendering needs a browser"); };\nexport const renderPageToCanvas = no;\nexport const getPageSizes = no;\n',
   });
-  engine = await import(pathToFileURL(outfile).href + "?t=" + Date.now());
 });
 
 // ─── helpers ──────────────────────────────────────────────────────────────────

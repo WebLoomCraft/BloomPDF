@@ -17,16 +17,13 @@ import {
 import { useSession, type SessionFile } from "../state/session";
 import { TOOL_BY_ID } from "./registry";
 import { ActionBar, OptionGroup, ToolLayout } from "../components/ToolLayout";
+import { ProgressCard, SourcePicker, pdfFilesOf, usePdfSource } from "./shared";
 import { PageGrid, type PageGridFile, type PageTileData } from "../components/PageGrid";
-import { Notice, Progress, Select, Stat, Switch, EmptyState, Badge } from "../components/primitives";
+import { Notice, Select, Stat, Switch, EmptyState, Badge } from "../components/primitives";
 import { buildFromPages, splitDocument, type PageRef, type SplitMode } from "../lib/pdfTools";
 import { deliverZip } from "../lib/deliver";
 import { publish } from "../lib/publisher";
 import { formatBytes, parseRanges } from "../lib/format";
-
-function pdfFilesOf(files: SessionFile[]): SessionFile[] {
-  return files.filter((f) => f.kind === "pdf");
-}
 
 function buildTiles(files: SessionFile[]): PageTileData[] {
   const out: PageTileData[] = [];
@@ -58,7 +55,7 @@ function fileMapOf(files: SessionFile[]): Record<string, PageGridFile> {
 // ─────────────────────────────────────────────────────────── Merge ───────────
 
 export function MergeTool() {
-  const { files, addFiles, setProgress, progress, log, removeFile } = useSession();
+  const { files, addFiles, setProgress, log, removeFile } = useSession();
   const pdfs = pdfFilesOf(files).filter((f) => !f.derived);
   const [tiles, setTiles] = useState<PageTileData[]>(() => buildTiles(pdfs));
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -200,11 +197,7 @@ export function MergeTool() {
       }
       aside={
         <div className="space-y-3">
-          {progress ? (
-            <div className="card p-4">
-              <Progress pct={progress.pct} message={progress.message} />
-            </div>
-          ) : null}
+          <ProgressCard />
 
           {error ? <Notice tone="error" title="Cannot merge">{error}</Notice> : null}
 
@@ -286,15 +279,12 @@ export function MergeTool() {
 // ─────────────────────────────────────────────────────────── Organize ────────
 
 export function OrganizeTool() {
-  const { files, setProgress, progress, log } = useSession();
-  const pdfs = pdfFilesOf(files);
-  const [sourceId, setSourceId] = useState<string>("");
+  const { setProgress, log } = useSession();
+  const { pdfs, source, setSourceId } = usePdfSource();
   const [tiles, setTiles] = useState<PageTileData[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const toggleSelect = toggler(setSelected);
-
-  const source = pdfs.find((f) => f.id === sourceId) ?? pdfs[0];
 
   useEffect(() => {
     setSelected(new Set());
@@ -418,19 +408,11 @@ export function OrganizeTool() {
       }
       aside={
         <div className="space-y-3">
-          {progress ? (
-            <div className="card p-4">
-              <Progress pct={progress.pct} message={progress.message} />
-            </div>
-          ) : null}
+          <ProgressCard />
           {error ? <Notice tone="error" title="Cannot organize">{error}</Notice> : null}
 
           <OptionGroup title="Source">
-            <Select
-              value={source?.id ?? ""}
-              onChange={setSourceId}
-              options={pdfs.map((f) => ({ value: f.id, label: `${f.name} · ${f.pageCount}p` }))}
-            />
+            <SourcePicker pdfs={pdfs} source={source} onChange={setSourceId} />
             <Switch
               checked
               label="Preserve manual rotations"
@@ -499,9 +481,8 @@ function LayoutGridIcon() {
 // ─────────────────────────────────────────────────────────── Split ───────────
 
 export function SplitTool() {
-  const { files, setProgress, progress, log } = useSession();
-  const pdfs = pdfFilesOf(files);
-  const [sourceId, setSourceId] = useState("");
+  const { setProgress, log } = useSession();
+  const { pdfs, source, setSourceId } = usePdfSource();
   const [mode, setMode] = useState<SplitMode>("ranges");
   const [rangeText, setRangeText] = useState("1-3, 5, 8-10");
   const [everyN, setEveryN] = useState(1);
@@ -511,7 +492,6 @@ export function SplitTool() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ count: number; size: number } | null>(null);
 
-  const source = pdfs.find((f) => f.id === sourceId) ?? pdfs[0];
   useEffect(() => {
     setSelected(new Set());
     setDone(null);
@@ -596,11 +576,7 @@ export function SplitTool() {
       }
       aside={
         <div className="space-y-3">
-          {progress ? (
-            <div className="card p-4">
-              <Progress pct={progress.pct} message={progress.message} />
-            </div>
-          ) : null}
+          <ProgressCard />
           {error ? <Notice tone="error" title="Cannot split">{error}</Notice> : null}
           {done ? (
             <Notice tone="ok" title="Ready">
@@ -609,11 +585,7 @@ export function SplitTool() {
           ) : null}
 
           <OptionGroup title="Source document">
-            <Select
-              value={source?.id ?? ""}
-              onChange={setSourceId}
-              options={pdfs.map((f) => ({ value: f.id, label: `${f.name} · ${f.pageCount}p` }))}
-            />
+            <SourcePicker pdfs={pdfs} source={source} onChange={setSourceId} />
           </OptionGroup>
 
           <OptionGroup title="Split mode">

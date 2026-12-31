@@ -12,17 +12,28 @@ export const isNavTarget = (v: unknown): v is NavTarget =>
 export type NavTarget = "home" | "history" | ToolId;
 
 /** Switch the top-level view from anywhere (App listens for this event). */
+export const NAV_EVENT = "bloompdf:nav";
+
 export function navigate(to: NavTarget) {
-  window.dispatchEvent(new CustomEvent<NavTarget>("cp:nav", { detail: to }));
+  window.dispatchEvent(new CustomEvent<NavTarget>(NAV_EVENT, { detail: to }));
 }
 
-export function useNow(ms = 1000) {
+function useNow(ms = 1000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), ms);
     return () => window.clearInterval(t);
   }, [ms]);
   return now;
+}
+
+/** Seconds until the server deletes the workspace (null when unknown) and the quota used, in %. */
+export function useServerQuota() {
+  const { server } = useSession();
+  const now = useNow();
+  const remaining = server.expiresAtLocal ? Math.max(0, Math.round((server.expiresAtLocal - now) / 1000)) : null;
+  const pct = Math.min(100, (server.usedBytes / Math.max(1, server.maxBytes)) * 100);
+  return { remaining, pct };
 }
 
 export function formatClock(totalSeconds: number) {
@@ -111,7 +122,7 @@ export function ModeSwitch({ compact }: { compact?: boolean }) {
 /** Loaded documents with one-click downloads of the original and the edited version. */
 export function FileList() {
   const { files, mode, server, progress, downloadCurrent, downloadVersion, removeFile } = useSession();
-  const now = useNow();
+  const { remaining, pct } = useServerQuota();
   const [err, setErr] = useState<string | null>(null);
 
   const run = async (fn: () => Promise<void>) => {
@@ -124,9 +135,6 @@ export function FileList() {
   };
 
   if (!files.length && !progress) return null;
-
-  const remaining = server.expiresAtLocal ? Math.max(0, Math.round((server.expiresAtLocal - now) / 1000)) : null;
-  const pct = Math.min(100, (server.usedBytes / Math.max(1, server.maxBytes)) * 100);
 
   return (
     <div className="space-y-2">

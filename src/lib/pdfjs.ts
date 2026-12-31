@@ -18,12 +18,12 @@ export function ensurePdfWorker(): void {
   try {
     pdfjsLib.GlobalWorkerOptions.workerPort = new PdfjsWorker();
   } catch (err) {
-    console.warn("[ClearPacket] pdf.js worker unavailable, falling back to inline parsing", err);
+    console.warn("[Bloom PDF] pdf.js worker unavailable, falling back to inline parsing", err);
   }
   workerBooted = true;
 }
 
-interface ClearPacketDocParams {
+interface BloomPdfDocParams {
   isEvalSupported: boolean;
   useSystemFonts: boolean;
   disableAutoFetch: boolean;
@@ -33,7 +33,7 @@ interface ClearPacketDocParams {
   data?: Uint8Array;
 }
 
-const BASE_PARAMS: ClearPacketDocParams = {
+const BASE_PARAMS: BloomPdfDocParams = {
   isEvalSupported: false,
   useSystemFonts: true,
   disableAutoFetch: true,
@@ -172,5 +172,3 @@ export async function extractPagesText(
   }
   return out;
 }
-
-export const pdfjsVersion = pdfjsLib.version;

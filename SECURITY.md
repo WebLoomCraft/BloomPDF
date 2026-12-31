@@ -1,6 +1,6 @@
-# ClearPacket — Security Policy & Threat Model
+# Bloom PDF — Security Policy & Threat Model
 
-**Version:** 1.0 · **Status:** Active · **Contact:** `security@clearpacket.example` (PGP key in `docs/security-key.txt`)
+**Version:** 1.0 · **Status:** Active · **Contact:** `security@bloompdf.example` (PGP key in `docs/security-key.txt`)
 
 ---
 
@@ -8,11 +8,11 @@
 
 Do **not** open a public GitHub issue for anything you believe could expose PHI.
 
-1. Email `security@clearpacket.example` with reproduction steps, build hash and browser/OS.
+1. Email `security@bloompdf.example` with reproduction steps, build hash and browser/OS.
 2. You will receive an acknowledgement within **3 business days**.
 3. Triage verdict within **14 days**; patch or mitigation for High/Critical within **30 days**.
 
-Please test only against your own documents on your own machine. In local mode ClearPacket
+Please test only against your own documents on your own machine. In local mode Bloom PDF
 performs zero network egress, so there is no test account or sandbox tenant. The optional
 temporary-workspace server (§3a) is self-hosted — test it on your own instance, never on someone
 else's deployment.
@@ -30,7 +30,7 @@ else's deployment.
 
 ## 3. Architecture summary
 
-By default ClearPacket is a **static single-page application with no backend** (the optional server is described in §3a). The production build is one
+By default Bloom PDF is a **static single-page application with no backend** (the optional server is described in §3a). The production build is one
 HTML document plus an offline service worker, both served read-only. All PDF parsing, editing,
 rasterisation, compression, redaction and encryption happens in JavaScript / WebAssembly inside the
 user's browser tab.
@@ -103,7 +103,7 @@ Residual risks specific to this mode: a compromised server process can read data
 
 - Compromised browsers, malicious extensions, or hostile operating systems.
 - Screen capture, photography of the monitor, or shoulder surfing.
-- A user choosing to email a file that still contains PHI — ClearPacket cannot follow data.
+- A user choosing to email a file that still contains PHI — Bloom PDF cannot follow data.
 - Forensic recovery from swap/pagefile. Browsers do not offer `mlock`; this is a platform limit.
 - Malformed-PDF DoS. Parsing untrusted PDFs in a worker limits blast radius but does not eliminate it.
 
@@ -114,7 +114,7 @@ Residual risks specific to this mode: a compromised server process can read data
 > **No web application is "HIPAA certified."** HIPAA certifies no software product; it regulates
 > covered entities and business associates.
 
-ClearPacket's architecture **eliminates server-side PHI storage** because there is no server and no
+Bloom PDF's architecture **eliminates server-side PHI storage** because there is no server and no
 storage. That reduces the technical burden on a billing agency, but the agency remains fully
 responsible for the administrative, physical and technical safeguards in 45 CFR §164. Subpart C,
 specifically:
@@ -124,15 +124,15 @@ specifically:
 2. **§164.312(a)(2)(iv) Encryption at rest and in transit** — serve over TLS. PHI exists only in
    device RAM and in the files the operator chooses to save; protect the workstation and the
    destination drive.
-3. **§164.312(b) Audit controls** — ClearPacket keeps no audit log by design (it cannot log what it
+3. **§164.312(b) Audit controls** — Bloom PDF keeps no audit log by design (it cannot log what it
    never stores). Pair it with your existing workstation/DLP audit tooling.
 4. **§164.312(c) Integrity** — always re-open and visually verify redacted output before submission.
 5. **§164.312(e)(1) Transmission security** — the download folder, MFTP portal and payer submission
-   channels are **outside** ClearPacket's boundary.
+   channels are **outside** Bloom PDF's boundary.
 6. **Workforce training** — operators must understand that closing the tab is the wipe action, and
    that downloaded files must be deleted after submission.
 
-Signed **Business Associate Agreements are not required** for ClearPacket itself, because the vendor
+Signed **Business Associate Agreements are not required** for Bloom PDF itself, because the vendor
 never receives, transmits, stores or can access PHI. A BAA **is** required for your hosting provider
 if you self-host on shared infrastructure that could observe request logs.
 
@@ -144,7 +144,7 @@ Server-side guarantees (quota, encryption at rest, idle deletion, wipe, single-u
 
 | # | Test                    | Assertion                                                                                                    |
 | - | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
-| 1 | **Zero network leak**   | Load the app, upload, edit, merge, compress, redact, download. Assert **0** outbound HTTP/WebSocket requests after initial page load, and that `window.__clearpacket.privacy.blocked === 0`. |
+| 1 | **Zero network leak**   | Load the app, upload, edit, merge, compress, redact, download. Assert **0** outbound HTTP/WebSocket requests after initial page load, and that `window.__bloompdf.privacy.blocked === 0`. |
 | 2 | **Zero storage persistence** | After the same flow, `localStorage.length === 0`, `sessionStorage.length === 0`, `indexedDB.databases() === []`, `caches.keys()` only contains the static shell (no document bytes, no filenames). |
 | 3 | **Permanent redaction** | Run `pdftotext` (poppler) over the redacted output and grep for the source strings. Assert the strings are absent **and** that the affected page's content stream contains no text operators at all. |
 | 4 | **Memory wipe**         | Trigger *Clear Session & Wipe Memory*, then assert no `Blob`/`ArrayBuffer` handles remain reachable, `performance.memory.usedJSHeapSize` returns to baseline, and the workspace is empty. |
@@ -165,7 +165,7 @@ node -e "console.log(localStorage.length, sessionStorage.length)"
 ## 7. Build & distribution integrity
 
 - Reproducible static build: `npm ci && npm run build` → `dist/`.
-- Container: `docker build -t clearpacket .` → `node:22-alpine`, non-root `node` user, read-only root FS, `/data` on tmpfs (see `docker-compose.yml`). A static-only nginx image is available via `Dockerfile.static`.
+- Container: `docker build -t bloompdf .` → `node:22-alpine`, non-root `node` user, read-only root FS, `/data` on tmpfs (see `docker-compose.yml`). A static-only nginx image is available via `Dockerfile.static`.
 - Digest pinning is expected in a regulated deployment: replace `node:22-alpine` / `1.27-alpine` with the digests approved by your image scanner.
 - Every release artifact should be published alongside its SHA-256 manifest so an intranet operator can verify the bundle they are about to serve.
 
@@ -176,7 +176,7 @@ node -e "console.log(localStorage.length, sessionStorage.length)"
 - Browsers cannot pin JS heap memory; wipe clears every reachable reference and schedules a GC hint,
   but it is not a cryptographic erasure guarantee against swap.
 - PDF password **removal** (decrypting an already-encrypted document) requires the correct password
-  and a full re-write; ClearPacket supports AES-256 encryption on export and will tell you plainly
+  and a full re-write; Bloom PDF supports AES-256 encryption on export and will tell you plainly
   when an input document cannot be parsed because it is encrypted.
 - OCR for scanned faxes requires locally provisioned Tesseract assets (see `README.md` → *Offline
   OCR provisioning*). Nothing is downloaded at runtime, so if the assets are absent the module

@@ -8,6 +8,17 @@ export interface Release {
 /** Application release notes shown at the bottom of the Version history page. */
 export const CHANGELOG: Release[] = [
   {
+    version: "1.2.0",
+    period: "2026",
+    title: "ClearPacket is now Bloom PDF",
+    items: [
+      "Renamed the app to Bloom PDF across the interface, install manifest, container images and documentation. Your documents, settings and deployment variables (CP_*) are unaffected.",
+      "Every tool now shares one source picker and one progress panel, so they look and behave the same everywhere.",
+      "The privacy ledger now counts the download blobs held in memory, replacing a buffer counter that always read 0.",
+      "Removed unused code paths and duplicated helpers.",
+    ],
+  },
+  {
     version: "1.1.2",
     period: "2026",
     title: "Redaction accuracy, editor fixes and finished tool pages",
